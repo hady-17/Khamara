@@ -12,6 +12,7 @@
     "migrate:deploy": "prisma migrate deploy",
     "migrate:status": "prisma migrate status",
     "seed": "prisma db seed",
+    "make-owner": "tsx --env-file-if-exists=../../.env prisma/make-owner.ts",
     "studio": "prisma studio",
     "postinstall": "prisma generate",
     "typecheck": "tsc --noEmit"

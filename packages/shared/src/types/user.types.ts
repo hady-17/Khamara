@@ -1,9 +1,11 @@
 import type { z } from 'zod';
 import type {
+  authSessionSchema,
   loginSchema,
   otpSendSchema,
   otpVerifySchema,
   refreshSchema,
+  registerResultSchema,
   registerSchema,
 } from '../schemas/auth.schema';
 import type {
@@ -22,6 +24,8 @@ export type UpdateAddressInput = z.input<typeof updateAddressSchema>;
 export type Profile = z.infer<typeof profileSchema>;
 export type UpdateProfileInput = z.input<typeof updateProfileSchema>;
 
+export type AuthSession = z.infer<typeof authSessionSchema>;
+export type RegisterResult = z.infer<typeof registerResultSchema>;
 export type RegisterInput = z.input<typeof registerSchema>;
 export type LoginInput = z.input<typeof loginSchema>;
 export type OtpSendInput = z.input<typeof otpSendSchema>;

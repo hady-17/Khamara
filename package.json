@@ -23,6 +23,7 @@
     "test:e2e": "playwright test",
     "db:migrate": "npm run migrate -w packages/db",
     "db:seed": "npm run seed -w packages/db",
+    "db:make-owner": "npm run make-owner -w packages/db --",
     "db:studio": "npm run studio -w packages/db",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint:fix": "eslint . --fix",

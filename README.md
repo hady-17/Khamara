@@ -20,7 +20,7 @@ packages/
 
 ```bash
 npm install
-cp .env.example .env         # then set DATABASE_URL (the API needs it to start)
+cp .env.example .env         # then fill in the database and Supabase values (see comments inside)
 docker compose up -d redis
 npm run dev
 ```

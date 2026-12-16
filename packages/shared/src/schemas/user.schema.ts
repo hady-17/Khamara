@@ -33,6 +33,8 @@ export const profileSchema = z.object({
   phone: z.string().nullable(),
   fullName: z.string(),
   preferredLocale: localeSchema,
+  /** What an admin may do, e.g. "products:write". Empty for customers. */
+  permissions: z.array(z.string()),
 });
 
 export const updateProfileSchema = z.object({

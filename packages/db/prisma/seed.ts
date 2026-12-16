@@ -3,7 +3,7 @@
  * Run with `npm run db:seed` from the repo root.
  *
  * Admin users aren't seeded: a User row's id must match a Supabase Auth user,
- * so the Owner account is linked on first sign-in (see documentation §8).
+ * so the Owner is set with npm run db:make-owner (see documentation §8).
  */
 import { OWNER_ROLE, type LebanonRegion } from '@abaya/shared';
 import { prisma } from '../src/index';

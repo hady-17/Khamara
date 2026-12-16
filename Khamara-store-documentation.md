@@ -153,7 +153,8 @@ External Services:
 | `compression` | `^1.8.0` | Response compression |
 | `express-rate-limit` | `^7.5.0` | Rate limiting |
 | `bcryptjs` | `^3.0.0` | Password/PIN hashing |
-| `jsonwebtoken` | `^9.0.0` | JWT handling |
+| `@supabase/supabase-js` | `^2.120.1` | Sign-up, login, refresh, logout (server side) |
+| `jose` | `^6.3.1` | Verifies Supabase access tokens |
 | `twilio` | `^5.5.0` | SMS OTP via Twilio |
 | `tsx` | `^4.19.0` | TypeScript execution + watch mode (dev) |
 | `tsup` | `^9.0.0` | Production bundle (inlines `@abaya/*`, npm deps stay external) |
@@ -400,6 +401,8 @@ apps/api/
 │   ├── index.ts                  # Server entry — bootstrap Express
 │   ├── app.ts                    # Express app setup (middleware stack)
 │   ├── lib/
+│   │   ├── access-token.ts       # Verifies Supabase access tokens (JWKS)
+│   │   ├── supabase.ts           # Server-side Supabase client factory
 │   │   └── http-error.ts         # HttpError class thrown by routes/services
 │   ├── config/
 │   │   ├── env.ts                # Environment variable validation (Zod)
@@ -440,6 +443,7 @@ apps/api/
 │   │   │   ├── auth.router.ts
 │   │   │   ├── auth.controller.ts
 │   │   │   ├── auth.service.ts
+│   │   │   ├── auth.errors.ts        # Supabase Auth errors → HttpError
 │   │   │   └── auth.validator.ts
 │   │   ├── user/
 │   │   │   ├── user.router.ts
@@ -526,7 +530,8 @@ packages/db/
 ├── prisma/
 │   ├── schema.prisma             # Full database schema
 │   ├── migrations/               # Migrations (init includes CHECKs, RLS, sequence start)
-│   └── seed.ts                   # Idempotent dev seed (config, Owner role, zones, catalog)
+│   ├── seed.ts                   # Idempotent dev seed (config, Owner role, zones, catalog)
+│   └── make-owner.ts             # Grants the Owner role (npm run db:make-owner)
 ├── src/
 │   ├── index.ts                  # Prisma client singleton (pg driver adapter) + type exports
 │   ├── generated/prisma/         # Generated client (gitignored, `prisma generate` on install)
@@ -767,6 +772,24 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | Google | Supabase Auth (OAuth) | Redirect → callback → session |
 | Apple | Supabase Auth (OAuth) | Redirect → callback → session |
 | Phone OTP | Supabase Auth + Twilio | Send SMS → verify code → session |
+
+### How Sign-In Works
+
+| Concern | Behaviour |
+|---------|-----------|
+| Who issues tokens | Supabase Auth. The API wraps register, login, refresh and logout, and never stores passwords |
+| Sending the token | `Authorization: Bearer <accessToken>`. When it expires, `POST /api/auth/refresh` with `{ refreshToken }` returns a new pair; each refresh token works once |
+| Checking the token | `authenticate` verifies signature, issuer, audience and expiry locally, using Supabase's public keys |
+| Store account | The `users` row is created on first sign-in, always as a customer with no role |
+| Permissions | Read from the database on every request, so disabling an account (`is_active`) or changing a role applies immediately |
+| Protecting a route | `authenticate`, then `requirePermission('products:write')` |
+| Register | Returns `{ session: null }` until the email is confirmed. The answer is the same for an email that's already registered |
+| Logout | Ends that session; its access token keeps working until it expires (1 hour by default in Supabase) |
+| Error codes | `INVALID_CREDENTIALS`, `EMAIL_NOT_CONFIRMED`, `ACCOUNT_DISABLED`, `WEAK_PASSWORD`, `UNAUTHORIZED`, `TOO_MANY_REQUESTS` |
+
+**First admin:** create the user in Supabase (Authentication → Users → Add user, with auto-confirm), then run `npm run db:make-owner -- you@example.com`. There is no API route that can do this.
+
+**Before launch:** set up custom SMTP in Supabase. Its built-in email service is only meant for testing.
 
 ### RBAC (Role-Based Access Control)
 
@@ -1030,7 +1053,8 @@ Logs one line per request: method, URL, status code, response time, content leng
   - [ ] Products, Categories: admin CRUD (after auth + RBAC)
   - [ ] Bundles (CRUD + public read)
   - Cart (add/update/remove + stock hold)
-  - Auth (register, login, OTP, social, refresh)
+  - [x] Auth: register, login, refresh, logout, RBAC middleware
+  - [ ] Auth: phone OTP, Google/Apple, password reset
   - Checkout (order creation, stock conversion)
   - Orders (listing, detail, status updates)
   - Inventory (stock management)
@@ -1105,7 +1129,7 @@ Variables already set in the environment win over the file. In production there 
 
 ```env
 # One env file for the whole repo. Copy to .env (same folder) and fill in.
-# The API needs DATABASE_URL to start. Other blank values are treated as unset.
+# The API needs DATABASE_URL, SUPABASE_URL and SUPABASE_SECRET_KEY to start. Other blank values are treated as unset.
 # In production, set these in the host's dashboard instead (Vercel, Railway/Render).
 
 # ───────────── Web (PUBLIC: NEXT_PUBLIC_* values are visible in the browser) ─────────────
@@ -1141,11 +1165,6 @@ SUPABASE_SECRET_KEY=
 # local: redis://localhost:6379 (docker compose up -d redis)
 # prod:  rediss://default:xxxx@xxxx.upstash.io:6379
 REDIS_URL=
-
-# At least 32 characters. Generate one with:
-#   node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
-JWT_SECRET=
-JWT_EXPIRES_IN=7d
 
 # Twilio (phone OTP)
 TWILIO_ACCOUNT_SID=
@@ -1189,6 +1208,9 @@ npm run db:seed
 
 # Open Prisma Studio (visual DB browser)
 npm run db:studio
+
+# Give a Supabase user the Owner role
+npm run db:make-owner -- you@example.com
 
 # Generate Prisma client after schema changes (also runs on npm install)
 npm run db:generate
@@ -1376,7 +1398,7 @@ router → controller → service → validator
 | Throwing errors | `throw HttpError.notFound()` / `badRequest()` / `conflict()` etc. from `src/lib/http-error.ts` — the global error handler shapes the response |
 | Validation | `validate({ body, params, query })` middleware; parsed values on `req.validated` (Express 5 makes `req.query` read-only) |
 | Request ID | `X-Request-Id` header accepted from upstream or generated; echoed on every response |
-| Rate limits | 300 req / 15 min on `/api`; `authLimiter` (10 req / 15 min) for login, register, OTP |
+| Rate limits | 300 req / 15 min on `/api`; `authLimiter` (10 req / 15 min) for register and OTP; `loginLimiter` allows 10 failed logins / 15 min. All per IP |
 | Env loading | Node's `--env-file-if-exists=../../.env` (no dotenv); validated by Zod at startup, process exits on invalid config |
 
 ---
@@ -1429,7 +1451,9 @@ router → controller → service → validator
 | Added `Order.orderNumber`/`discountTotal`/`shippingZoneId`/`guestEmail`/`cancelReason`, `OrderStatusEvent`, `Payment.currency`, `RoleGroup.isSystem`, `User.preferredLocale`/`isActive`, `ShippingZone.isActive`/`sortOrder`, `Bundle.isActive`, `AuditLog.userAgent`/`requestId` | Needed by the API routes and admin screens in §7 and §10 |
 | `RoleGroup.permissions` is `text[]` instead of JSON | Typed list of permission strings |
 | Address region and shipping-zone regions use `LEBANON_REGIONS` (8 governorates) | An address can't miss every shipping zone through a spelling difference |
-| `DATABASE_URL` is required by the API; test values come from `vitest.config.ts` | The catalog endpoints read from the database |
+| Removed `jsonwebtoken`, `JWT_SECRET`, `JWT_EXPIRES_IN`; added `jose` | Supabase issues the tokens; the API only verifies them with its public keys |
+| Maximum password length 128 → 72 | Limit of bcrypt, which Supabase Auth uses |
+| `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are required by the API; test values come from `vitest.config.ts` | The catalog reads from the database and auth uses Supabase |
 | API env: blank values (`KEY=`) count as unset; `.env.example` uses blanks for unset services | The example can be copied to `.env` as-is (placeholders like `JWT_SECRET=your-jwt-secret` failed validation) |
 | Root `overrides`: `@prisma/config` → `effect@3.22.6` | Prisma 7.10 pins `effect@3.20.0` (high-severity ReDoS, GHSA-7589-6fvf-x4pw). `npm ls` reports it as "invalid"; that's expected for an override of an exact pin. Remove when Prisma updates its pin |
 

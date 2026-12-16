@@ -27,7 +27,8 @@ export const MAX_CART_ITEM_QUANTITY = 10;
 
 export const AUTH = {
   passwordMinLength: 8,
-  passwordMaxLength: 128,
+  /** Supabase Auth hashes with bcrypt, which reads at most 72 bytes. */
+  passwordMaxLength: 72,
   otpLength: 6,
   pinMinLength: 4,
   pinMaxLength: 6,

@@ -5,7 +5,7 @@ import { z } from 'zod';
  * Environment validation. The process refuses to start on invalid config.
  *
  * Third-party secrets are optional for now (frontend-first build: the API boots
- * without Redis/Twilio). Make each one required when its module lands.
+ * without Redis/Twilio/Sentry). Make each one required when its module lands.
  */
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -17,11 +17,9 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
 
   DATABASE_URL: z.url(),
-  SUPABASE_URL: z.url().optional(),
-  SUPABASE_SECRET_KEY: z.string().min(1).optional(),
+  SUPABASE_URL: z.url(),
+  SUPABASE_SECRET_KEY: z.string().min(1),
   REDIS_URL: z.url().optional(),
-  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters').optional(),
-  JWT_EXPIRES_IN: z.string().default('7d'),
   TWILIO_ACCOUNT_SID: z.string().optional(),
   TWILIO_AUTH_TOKEN: z.string().optional(),
   TWILIO_PHONE_NUMBER: z.string().optional(),

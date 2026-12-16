@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AUTH } from '../constants/config';
-import { emailSchema, lebanesePhoneSchema, textSchema } from './common.schema';
+import { emailSchema, lebanesePhoneSchema, textSchema, timestampSchema } from './common.schema';
+import { profileSchema } from './user.schema';
 
 const passwordSchema = z.string().min(AUTH.passwordMinLength).max(AUTH.passwordMaxLength);
 
@@ -26,5 +27,17 @@ export const otpVerifySchema = z.object({
 });
 
 export const refreshSchema = z.object({
-  refreshToken: z.string().min(1),
+  refreshToken: z.string().min(1).max(4096),
 });
+
+/** Returned by login and refresh. Send accessToken as `Authorization: Bearer <token>`. */
+export const authSessionSchema = z.object({
+  accessToken: z.string(),
+  /** Single use: each refresh returns a new one. */
+  refreshToken: z.string(),
+  expiresAt: timestampSchema,
+  user: profileSchema,
+});
+
+/** POST /api/auth/register. session is null until the customer confirms their email. */
+export const registerResultSchema = z.object({ session: authSessionSchema.nullable() });

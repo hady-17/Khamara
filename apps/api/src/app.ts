@@ -8,9 +8,11 @@ import { apiLimiter } from './config/rate-limit';
 import { errorHandler, notFound } from './middleware/error-handler';
 import { logger } from './lib/logger';
 import { requestId } from './middleware/request-id';
+import { authRouter } from './modules/auth/auth.router';
 import { categoryRouter } from './modules/category/category.router';
 import { healthRouter } from './modules/health/health.router';
 import { productRouter } from './modules/product/product.router';
+import { userRouter } from './modules/user/user.router';
 
 export function createApp() {
   const app = express();
@@ -28,6 +30,8 @@ export function createApp() {
   const api = Router();
   api.use(apiLimiter);
   api.use('/health', healthRouter);
+  api.use('/auth', authRouter);
+  api.use('/account', userRouter);
   api.use('/products', productRouter);
   api.use('/categories', categoryRouter);
 
