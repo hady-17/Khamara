@@ -1,0 +1,24 @@
+import type {
+  ApiSuccess,
+  InventoryItem,
+  Paginated,
+  inventoryListQuerySchema,
+  updateInventorySchema,
+  variantIdParamsSchema,
+} from '@abaya/shared';
+import type { RequestHandler } from 'express';
+import { actorFrom } from '../../lib/audit';
+import { validated } from '../../middleware/validate';
+import * as service from './inventory.service';
+
+export const list: RequestHandler = async (req, res) => {
+  const query = validated<typeof inventoryListQuerySchema>(req, 'query');
+  res.json((await service.listInventory(query)) satisfies Paginated<InventoryItem>);
+};
+
+export const update: RequestHandler = async (req, res) => {
+  const { variantId } = validated<typeof variantIdParamsSchema>(req, 'params');
+  const body = validated<typeof updateInventorySchema>(req, 'body');
+  const data = await service.updateStock(variantId, body, actorFrom(req));
+  res.json({ data } satisfies ApiSuccess<InventoryItem>);
+};

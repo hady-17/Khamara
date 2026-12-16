@@ -11,9 +11,11 @@ import type {
   updateProductImageSchema,
   updateProductSchema,
   updateVariantSchema,
+  uploadProductImageQuerySchema,
 } from '@abaya/shared';
 import type { RequestHandler, Response } from 'express';
 import { actorFrom } from '../../lib/audit';
+import { HttpError } from '../../lib/http-error';
 import { validated } from '../../middleware/validate';
 import * as service from './product.admin.service';
 import type { imageParamsSchema, variantParamsSchema } from './product.admin.validator';
@@ -71,6 +73,21 @@ export const addImage: RequestHandler = async (req, res) => {
   const { id } = validated<typeof idParamsSchema>(req, 'params');
   const body = validated<typeof productImageInputSchema>(req, 'body');
   send(res, await service.addImage(id, body, actorFrom(req)), 201);
+};
+
+/** The body is the file itself, not a form: fetch(url, { method: 'POST', body: file }). */
+export const uploadImage: RequestHandler = async (req, res) => {
+  const { id } = validated<typeof idParamsSchema>(req, 'params');
+  const { variantId } = validated<typeof uploadProductImageQuerySchema>(req, 'query');
+  const file: unknown = req.body; // only a Buffer if the Content-Type was an accepted one
+  if (!Buffer.isBuffer(file) || !file.length) {
+    throw new HttpError(
+      415,
+      'UNSUPPORTED_MEDIA_TYPE',
+      'Send a JPEG, PNG or WebP file as the request body',
+    );
+  }
+  send(res, await service.uploadImage(id, file, variantId ?? null, actorFrom(req)), 201);
 };
 
 export const updateImage: RequestHandler = async (req, res) => {

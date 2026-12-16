@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DEFAULT_LOCALE } from '../constants/config';
+import { DEFAULT_LOCALE, PRODUCT_IMAGES } from '../constants/config';
 import { DISCOUNT_TYPES, PRODUCT_SORTS } from '../types/enums';
 import {
   idSchema,
@@ -9,6 +9,8 @@ import {
   patchOf,
   queryTextSchema,
   slugSchema,
+  sortOrderSchema,
+  stockSchema,
   textSchema,
   timestampSchema,
 } from './common.schema';
@@ -37,7 +39,7 @@ export const createCategorySchema = z.object({
   nameEn: textSchema(120),
   nameAr: textSchema(120),
   parentId: idSchema.nullable().default(null),
-  sortOrder: z.int().default(0),
+  sortOrder: sortOrderSchema.default(0),
 });
 export const updateCategorySchema = patchOf(createCategorySchema);
 
@@ -58,9 +60,15 @@ export const productImageInputSchema = z.object({
   url: z.url({ protocol: /^https?$/ }).max(2048),
   altEn: z.string().trim().max(200).nullable().default(null),
   altAr: z.string().trim().max(200).nullable().default(null),
-  sortOrder: z.int().min(0).default(0),
+  sortOrder: sortOrderSchema.default(0),
   /** Must belong to the same product. */
   variantId: idSchema.nullable().default(null),
+});
+
+/** POST /api/admin/products/:id/images/upload query. The body is the image file itself. */
+export const uploadProductImageQuerySchema = z.object({
+  /** Must belong to the same product. */
+  variantId: idSchema.optional(),
 });
 
 export const updateProductImageSchema = patchOf(productImageInputSchema.omit({ url: true }));
@@ -150,7 +158,7 @@ export const createVariantSchema = z.object({
   color: textSchema(32),
   priceOverride: moneySchema.nullable().default(null),
   isActive: z.boolean().default(true),
-  initialStock: z.int().nonnegative().default(0),
+  initialStock: stockSchema.default(0),
 });
 
 export const createProductSchema = z.object({
@@ -165,7 +173,7 @@ export const createProductSchema = z.object({
   isActive: z.boolean().default(true),
   images: z
     .array(productImageInputSchema.omit({ variantId: true }))
-    .max(20)
+    .max(PRODUCT_IMAGES.maxPerProduct)
     .default([]),
   variants: z.array(createVariantSchema).min(1, 'A product needs at least one variant'),
 });

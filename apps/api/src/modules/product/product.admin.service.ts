@@ -1,5 +1,6 @@
 import { type Prisma, prisma } from '@abaya/db';
 import {
+  PRODUCT_IMAGES,
   paginationMeta,
   type AdminProductListQuery,
   type AdminProductSummary,
@@ -15,6 +16,7 @@ import {
 import type { z } from 'zod';
 import { pickChanged, recordAudit, type Actor } from '../../lib/audit';
 import { HttpError } from '../../lib/http-error';
+import { deleteStoredImages, processImage, storeImage } from '../../lib/product-images';
 import { getCategoryIdsWithin } from '../category/category.service';
 import {
   adminDetailInclude,
@@ -98,8 +100,8 @@ export function updateProduct(
 }
 
 /** Past orders keep their own copy of what was bought, so they aren't affected. */
-export function deleteProduct(id: string, actor: Actor): Promise<void> {
-  return prisma.$transaction(async (tx) => {
+export async function deleteProduct(id: string, actor: Actor): Promise<void> {
+  const { images } = await prisma.$transaction(async (tx) => {
     const before = await loadDetail(tx, id);
     if (await tx.bundleItem.count({ where: { productId: id } })) {
       throw HttpError.conflict('This product is part of a bundle. Remove it from the bundle first');
@@ -111,7 +113,9 @@ export function deleteProduct(id: string, actor: Actor): Promise<void> {
       entityId: id,
       before,
     });
+    return before;
   });
+  await deleteUnusedFiles(images.map((i) => i.url));
 }
 
 // ---------- Variants ----------
@@ -182,6 +186,7 @@ export function addImage(
 ): Promise<ProductDetail> {
   return changeProduct(productId, async (tx) => {
     if (input.variantId) await requireVariant(tx, productId, input.variantId);
+    await requireRoomForImage(tx, productId);
     const { id } = await tx.productImage.create({ data: { ...input, productId } });
     await recordAudit(tx, actor, {
       action: 'product_image.create',
@@ -190,6 +195,32 @@ export function addImage(
       after: { productId, ...input },
     });
   });
+}
+
+/** Adds an uploaded photo after the existing ones. */
+export async function uploadImage(
+  productId: string,
+  file: Buffer,
+  variantId: string | null,
+  actor: Actor,
+): Promise<ProductDetail> {
+  // Cheap checks before the slow work. They run again when the row is saved.
+  const product = await loadDetail(prisma, productId);
+  if (variantId) await requireVariant(prisma, productId, variantId);
+  await requireRoomForImage(prisma, productId);
+
+  const url = await storeImage(productId, await processImage(file));
+  const sortOrder = Math.max(-1, ...product.images.map((i) => i.sortOrder)) + 1;
+  try {
+    return await addImage(
+      productId,
+      { url, altEn: null, altAr: null, sortOrder, variantId },
+      actor,
+    );
+  } catch (err) {
+    await deleteStoredImages([url]);
+    throw err;
+  }
 }
 
 export function updateImage(
@@ -212,14 +243,16 @@ export function updateImage(
   });
 }
 
-/** Removes the image from the product. The file itself stays in storage. */
-export function deleteImage(
+/** Removes the image from the product, and its file if it was uploaded here. */
+export async function deleteImage(
   productId: string,
   imageId: string,
   actor: Actor,
 ): Promise<ProductDetail> {
-  return changeProduct(productId, async (tx) => {
+  let url = '';
+  const product = await changeProduct(productId, async (tx) => {
     const before = await requireImage(tx, productId, imageId);
+    url = before.url;
     await tx.productImage.delete({ where: { id: imageId } });
     await recordAudit(tx, actor, {
       action: 'product_image.delete',
@@ -228,6 +261,8 @@ export function deleteImage(
       before: { productId, ...toImage(before) },
     });
   });
+  await deleteUnusedFiles([url]);
+  return product;
 }
 
 // ---------- Helpers ----------
@@ -270,6 +305,21 @@ async function requireImage(tx: Tx, productId: string, id: string) {
   const image = await tx.productImage.findFirst({ where: { id, productId } });
   if (!image) throw HttpError.notFound('Image not found on this product');
   return image;
+}
+
+async function requireRoomForImage(tx: Tx, productId: string) {
+  if ((await tx.productImage.count({ where: { productId } })) >= PRODUCT_IMAGES.maxPerProduct) {
+    throw HttpError.conflict(`A product can have up to ${PRODUCT_IMAGES.maxPerProduct} images`);
+  }
+}
+
+/** Deletes files that no other image row points to. */
+async function deleteUnusedFiles(urls: string[]) {
+  const used = await prisma.productImage.findMany({
+    where: { url: { in: urls } },
+    select: { url: true },
+  });
+  await deleteStoredImages(urls.filter((url) => !used.some((u) => u.url === url)));
 }
 
 async function requireCategory(tx: Tx, id: string) {

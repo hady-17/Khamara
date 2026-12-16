@@ -155,6 +155,7 @@ External Services:
 | `bcryptjs` | `^3.0.0` | Password/PIN hashing |
 | `@supabase/supabase-js` | `^2.120.1` | Sign-up, login, refresh, logout (server side) |
 | `jose` | `^6.3.1` | Verifies Supabase access tokens |
+| `sharp` | `^0.35.6` | Processes uploaded product photos |
 | `twilio` | `^5.5.0` | SMS OTP via Twilio |
 | `tsx` | `^4.19.0` | TypeScript execution + watch mode (dev) |
 | `tsup` | `^9.0.0` | Production bundle (inlines `@abaya/*`, npm deps stay external) |
@@ -403,6 +404,7 @@ apps/api/
 │   ├── lib/
 │   │   ├── access-token.ts       # Verifies Supabase access tokens (JWKS)
 │   │   ├── supabase.ts           # Server-side Supabase client factory
+│   │   ├── product-images.ts     # Process, store and delete product photos
 │   │   ├── audit.ts              # recordAudit(): audit entry in the same transaction
 │   │   ├── prisma-error.ts       # Duplicate / missing / referenced rows → 409 / 404
 │   │   └── http-error.ts         # HttpError class thrown by routes/services
@@ -773,12 +775,22 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `GET` `PATCH` `DELETE` | `/api/admin/products/:id` | Delete is refused while the product is in a bundle |
 | `POST` | `/api/admin/products/:id/variants` | |
 | `PATCH` `DELETE` | `/api/admin/products/:id/variants/:variantId` | The last variant can't be deleted |
-| `POST` | `/api/admin/products/:id/images` | Takes a `url`; file upload isn't built yet |
-| `PATCH` `DELETE` | `/api/admin/products/:id/images/:imageId` | Deleting leaves the file in storage |
+| `POST` | `/api/admin/products/:id/images/upload` | The request body is the file itself (JPEG, PNG or WebP, up to 10 MB), not a form. Optional `?variantId=`. Added after the existing images |
+| `POST` | `/api/admin/products/:id/images` | Adds an image hosted elsewhere, by `url` |
+| `PATCH` `DELETE` | `/api/admin/products/:id/images/:imageId` | Deleting also removes an uploaded file, unless another image uses it |
 | `GET` `POST` | `/api/admin/categories` | |
 | `PATCH` `DELETE` | `/api/admin/categories/:id` | Can't be moved inside itself; only empty categories can be deleted |
 
-Changes to a product, variant or image return the whole updated product. Stock is changed through `/api/admin/inventory`, not here.
+Changes to a product, variant or image return the whole updated product. A product can have up to 20 images.
+
+**Product photos:** uploads are re-encoded to WebP, at most 2000 px on the longest side, turned upright, with metadata (including GPS position) removed. They live in the public Supabase bucket `product-images`, which `npm run storage:setup` creates; run it once per Supabase project.
+
+**Inventory** (built; `inventory:*` permissions):
+
+| Method | Path | Notes |
+|--------|------|-------|
+| `GET` | `/api/admin/inventory` | One row per variant, lowest stock first. `q`, `maxAvailable` (0 = sold out), `page`, `pageSize` |
+| `PATCH` | `/api/admin/inventory/:variantId` | Either `{ adjustment: -3 }` (add or remove) or `{ quantity: 12 }` (recount), with an optional `reason` for the audit log. Refused if it would go below zero or below what's held in carts |
 
 ---
 
@@ -1071,14 +1083,14 @@ Logs one line per request: method, URL, status code, response time, content leng
 - [ ] Implement all API modules:
   - [x] Products, Categories: public read
   - [x] Products, Categories: admin CRUD
-  - [ ] Product image upload (Supabase Storage)
+  - [x] Product image upload (Supabase Storage)
   - [ ] Bundles (CRUD + public read)
   - Cart (add/update/remove + stock hold)
   - [x] Auth: register, login, refresh, logout, RBAC middleware
   - [ ] Auth: phone OTP, Google/Apple, password reset
   - Checkout (order creation, stock conversion)
   - Orders (listing, detail, status updates)
-  - Inventory (stock management)
+  - [x] Inventory (stock management)
   - Shipping zones (CRUD)
   - Loyalty (card, points, admin adjust with PIN)
   - Returns (request, approve with PIN, refund)
@@ -1095,7 +1107,7 @@ Logs one line per request: method, URL, status code, response time, content leng
 - [ ] Switch `NEXT_PUBLIC_USE_MOCK=false`
 - [ ] Wire all API calls in frontend
 - [ ] Supabase Auth integration (social login, OTP)
-- [ ] Supabase Storage integration (product images)
+- [x] Supabase Storage integration (product images)
 - [ ] Guest-to-user cart merge flow
 - [ ] Real-time stock validation on checkout
 - [ ] Admin PIN verification flow
@@ -1229,6 +1241,9 @@ npm run db:seed
 
 # Open Prisma Studio (visual DB browser)
 npm run db:studio
+
+# Create the Supabase bucket for product photos (once per project)
+npm run storage:setup
 
 # Give a Supabase user the Owner role
 npm run db:make-owner -- you@example.com

@@ -15,6 +15,14 @@ export const CURRENCY_MINOR_UNITS: Readonly<Record<Currency, number>> = { USD: 2
 /** Largest amount a Postgres integer column can hold ($21,474,836.47). */
 export const MAX_MONEY = 2_147_483_647;
 
+export const MAX_STOCK = 1_000_000;
+
+export const PRODUCT_IMAGES = {
+  maxPerProduct: 20,
+  maxUploadBytes: 10 * 1024 * 1024,
+  uploadTypes: ['image/jpeg', 'image/png', 'image/webp'],
+} as const;
+
 export const PAGINATION = {
   defaultPageSize: 24,
   maxPageSize: 100,

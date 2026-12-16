@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AUTH, MAX_MONEY, PAGINATION } from '../constants/config';
+import { AUTH, MAX_MONEY, MAX_STOCK, PAGINATION } from '../constants/config';
 import { CURRENCIES, LOCALES } from '../types/enums';
 
 export const idSchema = z.uuid();
@@ -23,6 +23,12 @@ export const timestampSchema = z.iso.datetime({ offset: true });
 
 /** Money: non-negative integer in the currency's minor unit (see DEFAULT_CURRENCY). */
 export const moneySchema = z.int().nonnegative().max(MAX_MONEY);
+
+/** Units in stock. */
+export const stockSchema = z.int().nonnegative().max(MAX_STOCK);
+
+/** Position in a list, lowest first. */
+export const sortOrderSchema = z.int().min(0).max(100_000);
 
 /** Required non-empty text, trimmed. */
 export const textSchema = (max = 255) => z.string().trim().min(1).max(max);

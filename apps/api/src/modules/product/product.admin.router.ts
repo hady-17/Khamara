@@ -1,4 +1,5 @@
-import { Router } from 'express';
+import { PRODUCT_IMAGES } from '@abaya/shared';
+import { raw, Router } from 'express';
 import { requirePermission } from '../../middleware/rbac';
 import { validate } from '../../middleware/validate';
 import * as controller from './product.admin.controller';
@@ -40,6 +41,13 @@ adminProductRouter.post(
   write,
   validate(schemas.addImageSchemas),
   controller.addImage,
+);
+adminProductRouter.post(
+  '/:id/images/upload',
+  write,
+  validate(schemas.uploadImageSchemas),
+  raw({ type: [...PRODUCT_IMAGES.uploadTypes], limit: PRODUCT_IMAGES.maxUploadBytes }),
+  controller.uploadImage,
 );
 adminProductRouter.patch(
   '/:id/images/:imageId',

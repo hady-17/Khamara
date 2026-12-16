@@ -9,14 +9,20 @@ export const notFound: RequestHandler = (req) => {
   throw HttpError.notFound(`Route ${req.method} ${req.path} not found`);
 };
 
+/** Errors Express and its body parsers raise for bad requests: malformed JSON or URL, body too large. */
+function fromExpressError(err: unknown): unknown {
+  if (err instanceof HttpError || !(err instanceof Error) || !('status' in err)) return err;
+  if (err instanceof SyntaxError && 'body' in err) {
+    return HttpError.badRequest('Malformed JSON body');
+  }
+  if (err.status === 413) return new HttpError(413, 'PAYLOAD_TOO_LARGE', 'The upload is too large');
+  if (err instanceof URIError) return HttpError.badRequest('Malformed URL');
+  return err;
+}
+
 /** Single place that shapes error responses: { error: { code, message, details?, requestId } } */
 export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next) => {
-  // Malformed JSON body from express.json()
-  if (err instanceof SyntaxError && 'body' in err) {
-    err = HttpError.badRequest('Malformed JSON body');
-  }
-
-  err = fromPrismaError(err);
+  err = fromPrismaError(fromExpressError(err));
 
   if (err instanceof HttpError) {
     res.status(err.status).json({

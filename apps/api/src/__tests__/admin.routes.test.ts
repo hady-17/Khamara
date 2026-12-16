@@ -14,6 +14,7 @@ vi.mock('../modules/user/user.service');
 vi.mock('../modules/category/category.service');
 vi.mock('../modules/category/category.admin.service');
 vi.mock('../modules/product/product.admin.service');
+vi.mock('../modules/inventory/inventory.service');
 
 const ID = '7d0f3c52-6a0b-4b58-9a3e-0d6c3c1f2a11';
 const ID2 = '7d0f3c52-6a0b-4b58-9a3e-0d6c3c1f2a12';
@@ -59,6 +60,7 @@ const READS: [string, string][] = [
   ['GET', '/products'],
   ['GET', `/products/${ID}`],
   ['GET', '/categories'],
+  ['GET', '/inventory'],
 ];
 const WRITES: [string, string][] = [
   ['POST', '/products'],
@@ -68,11 +70,13 @@ const WRITES: [string, string][] = [
   ['PATCH', `/products/${ID}/variants/${ID2}`],
   ['DELETE', `/products/${ID}/variants/${ID2}`],
   ['POST', `/products/${ID}/images`],
+  ['POST', `/products/${ID}/images/upload`],
   ['PATCH', `/products/${ID}/images/${ID2}`],
   ['DELETE', `/products/${ID}/images/${ID2}`],
   ['POST', '/categories'],
   ['PATCH', `/categories/${ID}`],
   ['DELETE', `/categories/${ID}`],
+  ['PATCH', `/inventory/${ID}`],
 ];
 
 describe('admin access', () => {
@@ -86,7 +90,7 @@ describe('admin access', () => {
   );
 
   it.each(WRITES)('%s %s needs more than read permission', async (method, path) => {
-    signInAs(['products:read', 'categories:read']);
+    signInAs(['products:read', 'categories:read', 'inventory:read']);
     expect(await send(method, path)).toBe(403);
   });
 
@@ -95,6 +99,20 @@ describe('admin access', () => {
     expect(await send('DELETE', `/categories/${ID}`)).toBe(204);
     expect(await send('DELETE', `/products/${ID}`)).toBe(403);
     expect(productAdmin.deleteProduct).not.toHaveBeenCalled();
+  });
+});
+
+describe('request body errors', () => {
+  beforeEach(() => signInAs(['products:write']));
+
+  it('answers an oversized body with 413 and a wrong file type with 415', async () => {
+    expect(await send('PATCH', `/products/${ID}`, { nameEn: 'x'.repeat(2_000_000) })).toBe(413);
+    expect(await send('POST', `/products/${ID}/images/upload`, {})).toBe(415);
+    expect(productAdmin.uploadImage).not.toHaveBeenCalled();
+  });
+
+  it('answers a malformed URL with 400', async () => {
+    expect(await send('GET', '/products/%zz')).toBe(400);
   });
 });
 

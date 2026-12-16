@@ -8,6 +8,7 @@ import {
   updateProductImageSchema,
   updateProductSchema,
   updateVariantSchema,
+  uploadProductImageQuerySchema,
 } from '@abaya/shared';
 
 export const variantParamsSchema = idParamsSchema.extend({ variantId: idSchema });
@@ -23,5 +24,6 @@ export const updateVariantSchemas = { params: variantParamsSchema, body: updateV
 export const deleteVariantSchemas = { params: variantParamsSchema };
 
 export const addImageSchemas = { params: idParamsSchema, body: productImageInputSchema };
+export const uploadImageSchemas = { params: idParamsSchema, query: uploadProductImageQuerySchema };
 export const updateImageSchemas = { params: imageParamsSchema, body: updateProductImageSchema };
 export const deleteImageSchemas = { params: imageParamsSchema };
