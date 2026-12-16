@@ -2,13 +2,317 @@
 
 /* Design tokens — Tailwind v4 is configured here instead of tailwind.config.ts */
 @theme {
-  --font-sans: var(--font-plex-arabic), ui-sans-serif, system-ui, sans-serif;
-  --color-ink: #1a1714;
-  --color-sand: #f5efe6;
-  --color-gold: #b08d57;
+  --font-sans:
+    var(--font-commissioner), var(--font-plex-arabic), ui-sans-serif, system-ui, sans-serif;
+  /* Arabic letters fall through to the second face in each pair (see layout.tsx). */
+  --font-display: var(--font-ibarra), var(--font-amiri), serif;
+
+  /* Brand board */
+  --color-forest: #1e3528;
+  --color-ivory: #f5efe6;
+  --color-espresso: #3b2618;
+  --color-burgundy: #4a1c24;
+  --color-champagne: #e3d5c1;
+
+  /* Rose gold: the foil itself, one dark enough for text on ivory, one light enough on forest */
+  --color-foil: #c08a66;
+  --color-foil-deep: #8a5236;
+  --color-foil-light: #ebc4a6;
+
+  /* Paper lying on the page: a touch lighter than ivory, so cards separate from it */
+  --color-paper: #fcf8f1;
+
+  /*
+   * Elevation. Light comes from above, and shadows are brown, never black. Each has a
+   * tight layer where the card meets the page and wide ones for the air beneath it.
+   *   rest → cards · lift → cards under the pointer · press → while clicking
+   *   feature → the one thing a section is about · satin → anything on dark green
+   */
+  --shadow-rest:
+    0 1px 2px rgb(59 38 24 / 0.07), 0 6px 14px -4px rgb(59 38 24 / 0.1),
+    0 18px 32px -14px rgb(59 38 24 / 0.2);
+  --shadow-lift:
+    0 2px 4px rgb(59 38 24 / 0.07), 0 12px 24px -6px rgb(59 38 24 / 0.14),
+    0 32px 48px -18px rgb(59 38 24 / 0.3);
+  --shadow-press: 0 1px 2px rgb(59 38 24 / 0.12), 0 4px 10px -4px rgb(59 38 24 / 0.16);
+  --shadow-feature:
+    0 2px 5px rgb(59 38 24 / 0.1), 0 16px 30px -10px rgb(59 38 24 / 0.2),
+    0 42px 64px -24px rgb(59 38 24 / 0.42);
+  --shadow-satin:
+    0 2px 5px rgb(5 14 9 / 0.25), 0 14px 26px -8px rgb(5 14 9 / 0.45),
+    0 36px 60px -20px rgb(5 14 9 / 0.7);
+
+  --ease-drape: cubic-bezier(0.22, 0.8, 0.24, 1);
+
+  /* A piece on its hanger: settles after it's hung, sways when touched, drops when removed */
+  --animate-hang: hang 1.6s ease-out both;
+  --animate-sway: sway 1.8s ease-in-out;
+  --animate-drop: drop 420ms ease-in forwards;
+
+  @keyframes hang {
+    0% {
+      rotate: 7deg;
+      opacity: 0;
+    }
+    20% {
+      opacity: 1;
+    }
+    30% {
+      rotate: -4deg;
+    }
+    55% {
+      rotate: 2.2deg;
+    }
+    78% {
+      rotate: -1deg;
+    }
+    100% {
+      rotate: 0deg;
+    }
+  }
+  @keyframes sway {
+    25% {
+      rotate: 1.8deg;
+    }
+    60% {
+      rotate: -1.2deg;
+    }
+  }
+  @keyframes drift {
+    from {
+      translate: 0 2.25rem;
+    }
+    to {
+      translate: 0 -2.25rem;
+    }
+  }
+  @keyframes drop {
+    to {
+      translate: 0 9rem;
+      rotate: 10deg;
+      opacity: 0;
+    }
+  }
 }
 
-html {
-  background: var(--color-sand);
-  color: var(--color-ink);
+@layer base {
+  html {
+    background: var(--color-ivory);
+    color: var(--color-espresso);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+  }
+
+  /* Spacing between letters breaks the joins in Arabic. */
+  :lang(ar) {
+    letter-spacing: normal;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-foil-deep);
+    outline-offset: 3px;
+  }
+
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: var(--color-forest);
+    color: var(--color-ivory);
+  }
+}
+
+/* Kraft paper: champagne with a fine printed grain */
+@utility bg-kraft {
+  background-color: var(--color-champagne);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .5' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .12 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* The thin gold line set just inside an edge, as on the brand's swatch cards */
+@utility foil-inset {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0.5rem;
+    border: 1px solid var(--color-foil);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+}
+
+/* Forest green satin, painted: folds of light and shade */
+@utility bg-satin {
+  background: repeating-linear-gradient(
+    112deg,
+    #13241b 0,
+    #2a5040 9%,
+    var(--color-forest) 15%,
+    #13241b 24%
+  );
+}
+
+/* A card that can be clicked: rises to meet the pointer and settles when pressed */
+@utility lift {
+  transition:
+    translate 400ms var(--ease-drape),
+    box-shadow 400ms var(--ease-drape);
+
+  @media (hover: hover) {
+    &:hover {
+      translate: 0 -5px;
+      box-shadow: var(--shadow-lift);
+    }
+  }
+  &:active {
+    translate: 0 -1px;
+    box-shadow: var(--shadow-press);
+    transition-duration: 120ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:hover,
+    &:active {
+      translate: none;
+    }
+  }
+}
+
+/* Kraft ticket torn off along its bottom edge */
+@utility torn-edge {
+  --tooth: 0.75rem;
+  padding-bottom: calc(var(--tooth) + 1.75rem);
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth)) no-repeat,
+    conic-gradient(from -45deg at bottom, #000 90deg, #0000 0) bottom / calc(var(--tooth) * 2)
+      var(--tooth) repeat-x;
+}
+
+/* The same tear along the top edge, for a sheet laid over what's above it */
+@utility torn-top {
+  --tooth: 0.75rem;
+  mask:
+    linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--tooth)) no-repeat,
+    conic-gradient(from 135deg at top, #000 90deg, #0000 0) top / calc(var(--tooth) * 2)
+      var(--tooth) repeat-x;
+}
+
+/*
+ * A supporting line in the display face: italic in Latin. Arabic has no italic,
+ * and a slanted Amiri looks broken, so there it stays upright.
+ */
+@utility note {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1.3125rem;
+  line-height: 1.45;
+  &:lang(ar) {
+    font-style: normal;
+    line-height: 1.75;
+  }
+}
+
+/* Layers move at slightly different speeds while scrolling. Content never depends on it. */
+@utility drift {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: drift linear both;
+      animation-timeline: view();
+    }
+  }
+}
+
+@utility page {
+  width: 100%;
+  max-width: 84rem;
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 4vw, 3rem);
+}
+
+/*
+ * Ambient light: large soft circles in the brand colours, behind a section's content.
+ * Drawn as gradients in one element, so there's no blur to compute and nothing sticks
+ * out past the page. Each circle fades in steps, which keeps its edge from showing.
+ * Use through <Ambient>, which picks colours and places.
+ */
+.ambient {
+  --r: clamp(15rem, 44vw, 40rem);
+  position: absolute;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  /* No light at the very top and bottom, so a section never ends in a cut-off circle */
+  mask: linear-gradient(#0000, #000 9rem calc(100% - 9rem), #0000);
+
+  &:dir(rtl) {
+    scale: -1 1;
+  }
+}
+
+/* Slide-in panels (native <dialog>) */
+.drawer {
+  --from: 100%;
+  translate: var(--from);
+  transition:
+    translate 320ms var(--ease-drape),
+    overlay 320ms allow-discrete,
+    display 320ms allow-discrete;
+
+  &[data-side='start'],
+  &:dir(rtl) {
+    --from: -100%;
+  }
+  &[data-side='start']:dir(rtl) {
+    --from: 100%;
+  }
+  &[open] {
+    translate: 0;
+  }
+  @starting-style {
+    &[open] {
+      translate: var(--from);
+    }
+  }
+  &::backdrop {
+    background: rgb(30 22 16 / 0.5);
+  }
+}
+
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+}
+
+/*
+ * The cart's gold rail. Each piece draws a stretch far wider than itself, so every row
+ * gets a rail from edge to edge. The section around it clips the overflow.
+ */
+.rail::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset-inline: -200vw;
+  top: 0.45rem;
+  height: 0.4rem;
+  border-radius: 1rem;
+  background: linear-gradient(#f4d8c3, #c08a66 45%, #7a472d);
+  box-shadow: 0 6px 8px -2px rgb(5 14 9 / 0.45);
+  pointer-events: none;
 }

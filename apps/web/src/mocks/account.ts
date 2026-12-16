@@ -1,0 +1,214 @@
+import {
+  checkoutSchema,
+  createAddressSchema,
+  loginSchema,
+  registerSchema,
+  updateProfileSchema,
+  type Address,
+  type AuthSession,
+  type CheckoutInput,
+  type CreateAddressInput,
+  type LoginInput,
+  type LoyaltyCard,
+  type Order,
+  type OrderStatus,
+  type Profile,
+  type RegisterInput,
+  type RegisterResult,
+  type UpdateProfileInput,
+} from '@abaya/shared';
+import { ApiRequestError, type OrderLine } from '../lib/api';
+import { newId } from '../lib/utils';
+import { createOrder } from './index';
+import { products } from './products';
+
+// Pretend accounts, kept in this browser's localStorage. Passwords are never
+// checked or stored, so nobody's real password ends up here: any password opens
+// any account that exists.
+
+type Account = { profile: Profile; addresses: Address[]; orders: Order[]; loyalty: LoyaltyCard };
+
+const STORAGE_KEY = 'khamara-mock-accounts';
+const DEMO_EMAIL = 'demo@khamara.test';
+
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+
+function newAccount(email: string, fullName: string): Account {
+  return {
+    profile: {
+      id: newId(),
+      email,
+      phone: null,
+      fullName,
+      preferredLocale: 'ar',
+      permissions: [],
+    },
+    addresses: [],
+    orders: [],
+    loyalty: {
+      id: newId(),
+      cardNumber: String(Math.floor(1e7 + Math.random() * 9e7)),
+      pointsBalance: 0,
+      transactions: [],
+    },
+  };
+}
+
+/** A customer with some history, so every account page has something to show. */
+function demoAccount(): Account {
+  const account = newAccount(DEMO_EMAIL, 'Lina Haddad');
+  account.profile.phone = '+96170123456';
+  const address: Address = {
+    id: newId(),
+    label: 'Home',
+    line1: 'Sassine Street, Building 12',
+    line2: 'Floor 3',
+    city: 'Achrafieh',
+    region: 'Beirut',
+    isDefault: true,
+  };
+  account.addresses = [address];
+
+  const order = (
+    number: number,
+    status: OrderStatus,
+    days: number,
+    pieces: [slug: string, size: string, quantity: number][],
+  ): Order => {
+    const lines = pieces.map(([slug, size, quantity]) => {
+      const variants = products.find((p) => p.slug === slug)?.variants ?? [];
+      return { variantId: variants.find((v) => v.size === size)?.id ?? '', quantity };
+    });
+    return {
+      ...createOrder(
+        {
+          shippingZoneId: 'a0000000-0000-4000-8000-000000000001',
+          sessionId: 'demo',
+          contact: { fullName: account.profile.fullName, phone: '+96170123456' },
+          address,
+        },
+        lines,
+      ),
+      orderNumber: String(number),
+      status,
+      createdAt: daysAgo(days),
+      updatedAt: daysAgo(days),
+    };
+  };
+  account.orders = [
+    order(10042, 'SHIPPED', 2, [
+      ['navy-satin-abaya', '56', 1],
+      ['chiffon-hijab', 'One size', 2],
+    ]),
+    order(10017, 'DELIVERED', 41, [['classic-crepe-abaya', '56', 1]]),
+    order(10009, 'CANCELLED', 73, [['beaded-edge-abaya', '54', 1]]),
+  ];
+
+  account.loyalty.pointsBalance = 65;
+  account.loyalty.transactions = [
+    { points: 20, type: 'MANUAL' as const, note: null, createdAt: daysAgo(30) },
+    { points: 45, type: 'EARN' as const, note: null, createdAt: daysAgo(40) },
+  ].map((tx) => ({ id: newId(), ...tx }));
+  return account;
+}
+
+function readAll(): Account[] {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) return JSON.parse(saved) as Account[];
+  const accounts = [demoAccount()];
+  writeAll(accounts);
+  return accounts;
+}
+
+const writeAll = (accounts: Account[]) =>
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts));
+
+/** Runs `change` on one account and saves the result. */
+function withAccount<T>(userId: string, change: (account: Account) => T): T {
+  const accounts = readAll();
+  const account = accounts.find((a) => a.profile.id === userId);
+  if (!account) throw new ApiRequestError(401, 'UNAUTHORIZED', 'No such account');
+  const result = change(account);
+  writeAll(accounts);
+  return result;
+}
+
+const sessionFor = ({ profile }: Account): AuthSession => ({
+  accessToken: 'mock',
+  refreshToken: 'mock',
+  expiresAt: daysAgo(-365),
+  user: profile,
+});
+
+export function login(input: LoginInput): AuthSession {
+  const { email } = loginSchema.parse(input);
+  const account = readAll().find((a) => a.profile.email === email);
+  if (!account) throw new ApiRequestError(401, 'INVALID_CREDENTIALS', 'Wrong email or password');
+  return sessionFor(account);
+}
+
+export function register(input: RegisterInput): RegisterResult {
+  const { email, fullName } = registerSchema.parse(input);
+  const accounts = readAll();
+  // Like the API, which doesn't reveal that an email already has an account.
+  if (accounts.some((a) => a.profile.email === email)) return { session: null };
+  const account = newAccount(email, fullName);
+  writeAll([...accounts, account]);
+  return { session: sessionFor(account) };
+}
+
+export const updateProfile = (userId: string, input: UpdateProfileInput): Profile =>
+  withAccount(userId, (account) => {
+    account.profile = { ...account.profile, ...updateProfileSchema.parse(input) };
+    return account.profile;
+  });
+
+export const getAddresses = (userId: string) => withAccount(userId, (a) => a.addresses);
+
+export const saveAddress = (userId: string, input: CreateAddressInput, id?: string): void =>
+  withAccount(userId, (account) => {
+    const address = { ...createAddressSchema.parse(input), id: id ?? newId() };
+    // There's always exactly one default.
+    const others = account.addresses.filter((a) => a.id !== id);
+    address.isDefault ||= !others.some((a) => a.isDefault);
+    const isKnown = account.addresses.some((a) => a.id === id);
+    const next = isKnown
+      ? account.addresses.map((a) => (a.id === id ? address : a))
+      : [...account.addresses, address];
+    account.addresses = next.map((a) =>
+      a === address ? a : { ...a, isDefault: a.isDefault && !address.isDefault },
+    );
+  });
+
+export const deleteAddress = (userId: string, id: string): void =>
+  withAccount(userId, (account) => {
+    account.addresses = account.addresses.filter((a) => a.id !== id);
+    const [first] = account.addresses;
+    if (first && !account.addresses.some((a) => a.isDefault)) first.isDefault = true;
+  });
+
+export const getOrders = (userId: string) => withAccount(userId, (a) => a.orders);
+
+export const getLoyaltyCard = (userId: string) => withAccount(userId, (a) => a.loyalty);
+
+export const placeOrder = (userId: string, input: CheckoutInput, lines: OrderLine[]): Order =>
+  withAccount(userId, (account) => {
+    const parsed = checkoutSchema.parse(input);
+    const address =
+      'address' in parsed
+        ? parsed.address
+        : account.addresses.find((a) => a.id === parsed.addressId);
+    const { fullName, phone } = account.profile;
+    if (!address || !phone) throw new ApiRequestError(400, 'BAD_REQUEST', 'Missing details');
+
+    const { shippingZoneId, notes } = parsed;
+    const order = {
+      ...createOrder(
+        { shippingZoneId, notes, sessionId: userId, address, contact: { fullName, phone } },
+        lines,
+      ),
+      orderNumber: String(10050 + account.orders.length),
+    };
+    account.orders = [order, ...account.orders];
+    return order;
+  });
