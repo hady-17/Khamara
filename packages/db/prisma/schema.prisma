@@ -1,0 +1,508 @@
+// 3abaya — database schema (documentation §6).
+// Models/fields are camelCase in TypeScript and snake_case in Postgres (@map / @@map).
+// Money columns are integers in the currency's minor unit (USD cents).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────── Enums (mirror @abaya/shared) ───────────────────────────
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  RETURNED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  COD
+  WHISH
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  REFUNDED
+}
+
+enum LoyaltyTxType {
+  EARN
+  REDEEM
+  MANUAL
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+enum Currency {
+  USD
+}
+
+enum Locale {
+  ar
+  en
+}
+
+// ─────────────────────────── Users & access ───────────────────────────
+
+/// Group-based RBAC. permissions holds strings like "products:read" (see @abaya/shared roles).
+model RoleGroup {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  permissions String[]
+  /// Built-in groups (Owner) can't be deleted or renamed.
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  users User[]
+
+  @@map("role_groups")
+}
+
+/// Customers and admins. id matches the Supabase Auth user id (auth.users.id).
+model User {
+  id              String   @id @db.Uuid
+  email           String?  @unique
+  phone           String?  @unique
+  fullName        String   @map("full_name")
+  preferredLocale Locale   @default(ar) @map("preferred_locale")
+  /// null for customers; set for admin accounts.
+  roleGroupId     String?  @map("role_group_id") @db.Uuid
+  /// bcrypt hash of the admin PIN for sensitive operations.
+  pinHash         String?  @map("pin_hash")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  roleGroup         RoleGroup?         @relation(fields: [roleGroupId], references: [id], onDelete: SetNull)
+  addresses         Address[]
+  carts             Cart[]
+  orders            Order[]
+  loyaltyCard       LoyaltyCard?
+  loyaltyTxsAsAdmin LoyaltyTx[]        @relation("LoyaltyTxAdmin")
+  returnsHandled    Return[]           @relation("ReturnAdmin")
+  auditLogs         AuditLog[]
+  orderEvents       OrderStatusEvent[]
+
+  @@index([roleGroupId])
+  @@map("users")
+}
+
+model Address {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  label     String   @default("Home")
+  line1     String
+  line2     String?
+  city      String
+  /// Matches a region in one of the shipping zones.
+  region    String
+  /// At most one default per user (enforced in the address service).
+  isDefault Boolean  @default(false) @map("is_default")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+// ─────────────────────────── Catalog ───────────────────────────
+
+model Category {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique
+  nameEn    String   @map("name_en")
+  nameAr    String   @map("name_ar")
+  parentId  String?  @map("parent_id") @db.Uuid
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@index([parentId])
+  @@map("categories")
+}
+
+model Product {
+  id            String   @id @default(uuid()) @db.Uuid
+  slug          String   @unique
+  nameEn        String   @map("name_en")
+  nameAr        String   @map("name_ar")
+  descriptionEn String   @default("") @map("description_en")
+  descriptionAr String   @default("") @map("description_ar")
+  categoryId    String   @map("category_id") @db.Uuid
+  basePrice     Int      @map("base_price")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  category    Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  variants    Variant[]
+  images      ProductImage[]
+  bundleItems BundleItem[]
+
+  @@index([categoryId, isActive])
+  @@index([isActive, createdAt])
+  @@map("products")
+}
+
+/// Ordered product photos stored in Supabase Storage. variantId set for colour-specific photos.
+model ProductImage {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  variantId String?  @map("variant_id") @db.Uuid
+  url       String
+  altEn     String?  @map("alt_en")
+  altAr     String?  @map("alt_ar")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  product Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant Variant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([productId, sortOrder])
+  @@index([variantId])
+  @@map("product_images")
+}
+
+model Variant {
+  id            String   @id @default(uuid()) @db.Uuid
+  productId     String   @map("product_id") @db.Uuid
+  sku           String   @unique
+  size          String
+  color         String
+  /// Overrides Product.basePrice when set.
+  priceOverride Int?     @map("price_override")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  product    Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  inventory  Inventory[]
+  images     ProductImage[]
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@unique([productId, size, color])
+  @@map("variants")
+}
+
+/// Stock per variant. Reservations use the atomic UPDATE in documentation §6.
+model Inventory {
+  id               String   @id @default(uuid()) @db.Uuid
+  variantId        String   @map("variant_id") @db.Uuid
+  quantity         Int      @default(0)
+  reservedQuantity Int      @default(0) @map("reserved_quantity")
+  warehouse        String   @default("main")
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  variant Variant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([variantId, warehouse])
+  @@map("inventory")
+}
+
+model Bundle {
+  id            String       @id @default(uuid()) @db.Uuid
+  slug          String       @unique
+  nameEn        String       @map("name_en")
+  nameAr        String       @map("name_ar")
+  discountType  DiscountType @map("discount_type")
+  /// PERCENTAGE: 1-100. FIXED: amount off in minor units.
+  discountValue Int          @map("discount_value")
+  isActive      Boolean      @default(true) @map("is_active")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  items BundleItem[]
+
+  @@map("bundles")
+}
+
+model BundleItem {
+  id        String @id @default(uuid()) @db.Uuid
+  bundleId  String @map("bundle_id") @db.Uuid
+  productId String @map("product_id") @db.Uuid
+  quantity  Int    @default(1)
+
+  bundle  Bundle  @relation(fields: [bundleId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([bundleId, productId])
+  @@index([productId])
+  @@map("bundle_items")
+}
+
+// ─────────────────────────── Cart ───────────────────────────
+
+/// Guest carts have sessionId; user carts have userId.
+model Cart {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @unique @map("user_id") @db.Uuid
+  sessionId String?  @unique @map("session_id")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  user  User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
+
+  @@index([expiresAt])
+  @@map("carts")
+}
+
+model CartItem {
+  id            String   @id @default(uuid()) @db.Uuid
+  cartId        String   @map("cart_id") @db.Uuid
+  variantId     String   @map("variant_id") @db.Uuid
+  quantity      Int
+  /// Stock hold lapses at this time (cart-hold worker releases it).
+  holdExpiresAt DateTime @map("hold_expires_at") @db.Timestamptz
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variant Variant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, variantId])
+  @@index([holdExpiresAt])
+  @@index([variantId])
+  @@map("cart_items")
+}
+
+// ─────────────────────────── Orders ───────────────────────────
+
+model Order {
+  id              String      @id @default(uuid()) @db.Uuid
+  /// Sequential, human-facing number (shown as e.g. "AB-10001"). Sequence starts at 10001.
+  orderNumber     Int         @unique @default(autoincrement()) @map("order_number")
+  /// null for guest checkout.
+  userId          String?     @map("user_id") @db.Uuid
+  guestEmail      String?     @map("guest_email")
+  status          OrderStatus @default(PENDING)
+  currency        Currency    @default(USD)
+  subtotal        Int
+  discountTotal   Int         @default(0) @map("discount_total")
+  shippingFee     Int         @map("shipping_fee")
+  total           Int
+  shippingZoneId  String?     @map("shipping_zone_id") @db.Uuid
+  /// Address + contact at checkout time (snapshot pattern).
+  addressSnapshot Json        @map("address_snapshot")
+  notes           String?
+  cancelReason    String?     @map("cancel_reason")
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+
+  user         User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  shippingZone ShippingZone?      @relation(fields: [shippingZoneId], references: [id], onDelete: SetNull)
+  items        OrderItem[]
+  payments     Payment[]
+  returns      Return[]
+  events       OrderStatusEvent[]
+  loyaltyTxs   LoyaltyTx[]
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id              String  @id @default(uuid()) @db.Uuid
+  orderId         String  @map("order_id") @db.Uuid
+  /// Kept nullable so products can be deleted later; productSnapshot preserves what was bought.
+  variantId       String? @map("variant_id") @db.Uuid
+  quantity        Int
+  unitPrice       Int     @map("unit_price")
+  lineTotal       Int     @map("line_total")
+  productSnapshot Json    @map("product_snapshot")
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant Variant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  returns Return[]
+
+  @@index([orderId])
+  @@index([variantId])
+  @@map("order_items")
+}
+
+/// Status history for the admin order timeline.
+model OrderStatusEvent {
+  id         String       @id @default(uuid()) @db.Uuid
+  orderId    String       @map("order_id") @db.Uuid
+  fromStatus OrderStatus? @map("from_status")
+  toStatus   OrderStatus  @map("to_status")
+  note       String?
+  /// Admin who made the change; null for system/customer events.
+  actorId    String?      @map("actor_id") @db.Uuid
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, createdAt])
+  @@map("order_status_events")
+}
+
+model Payment {
+  id        String        @id @default(uuid()) @db.Uuid
+  orderId   String        @map("order_id") @db.Uuid
+  method    PaymentMethod
+  status    PaymentStatus @default(PENDING)
+  amount    Int
+  currency  Currency      @default(USD)
+  /// Provider reference (e.g. Whish transaction id).
+  reference String?
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("payments")
+}
+
+/// Per-item returns. The order becomes RETURNED only when every item is refunded.
+model Return {
+  id           String       @id @default(uuid()) @db.Uuid
+  orderId      String       @map("order_id") @db.Uuid
+  orderItemId  String       @map("order_item_id") @db.Uuid
+  quantity     Int
+  reason       String
+  status       ReturnStatus @default(REQUESTED)
+  /// Admin who last acted on the return.
+  adminId      String?      @map("admin_id") @db.Uuid
+  refundAmount Int?         @map("refund_amount")
+  note         String?
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  admin     User?     @relation("ReturnAdmin", fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([orderItemId])
+  @@index([status])
+  @@map("returns")
+}
+
+// ─────────────────────────── Shipping & loyalty ───────────────────────────
+
+model ShippingZone {
+  id        String   @id @default(uuid()) @db.Uuid
+  nameEn    String   @map("name_en")
+  nameAr    String   @map("name_ar")
+  /// Regions this zone covers, e.g. ["Beirut"] or ["Mount Lebanon"].
+  regions   String[]
+  fee       Int
+  estDays   Int      @map("est_days")
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  orders Order[]
+
+  @@map("shipping_zones")
+}
+
+model LoyaltyCard {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @unique @map("user_id") @db.Uuid
+  cardNumber    String   @unique @map("card_number")
+  pointsBalance Int      @default(0) @map("points_balance")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions LoyaltyTx[]
+
+  @@map("loyalty_cards")
+}
+
+model LoyaltyTx {
+  id            String        @id @default(uuid()) @db.Uuid
+  loyaltyCardId String        @map("loyalty_card_id") @db.Uuid
+  /// Positive = earned/added, negative = redeemed/removed.
+  points        Int
+  type          LoyaltyTxType
+  /// Set for MANUAL adjustments (PIN-verified).
+  adminId       String?       @map("admin_id") @db.Uuid
+  /// Set for EARN/REDEEM tied to an order.
+  orderId       String?       @map("order_id") @db.Uuid
+  note          String?
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  loyaltyCard LoyaltyCard @relation(fields: [loyaltyCardId], references: [id], onDelete: Cascade)
+  admin       User?       @relation("LoyaltyTxAdmin", fields: [adminId], references: [id], onDelete: SetNull)
+  order       Order?      @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([loyaltyCardId, createdAt])
+  @@map("loyalty_transactions")
+}
+
+// ─────────────────────────── Admin ───────────────────────────
+
+/// Append-only record of admin actions.
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  adminId   String?  @map("admin_id") @db.Uuid
+  /// e.g. "product.update", "order.status_change", "loyalty.adjust"
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  before    Json?
+  after     Json?
+  ip        String?
+  userAgent String?  @map("user_agent")
+  requestId String?  @map("request_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  admin User? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([adminId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+/// Singleton row (id = 1) with store-wide settings.
+model StoreConfig {
+  id                  Int      @id @default(1)
+  storeName           String   @default("3abaya") @map("store_name")
+  cartHoldMinutes     Int      @default(15) @map("cart_hold_minutes")
+  /// Loyalty points earned per whole USD spent.
+  loyaltyPointsPerUsd Int      @default(1) @map("loyalty_points_per_usd")
+  defaultLocale       Locale   @default(ar) @map("default_locale")
+  defaultCurrency     Currency @default(USD) @map("default_currency")
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("store_config")
+}

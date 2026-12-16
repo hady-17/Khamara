@@ -1,0 +1,181 @@
+import { z } from 'zod';
+import { DISCOUNT_TYPES, PRODUCT_SORTS } from '../types/enums';
+import {
+  idSchema,
+  moneySchema,
+  paginationQuerySchema,
+  slugSchema,
+  textSchema,
+  timestampSchema,
+} from './common.schema';
+
+// ---------- Category ----------
+
+export const categorySchema = z.object({
+  id: idSchema,
+  slug: slugSchema,
+  nameEn: z.string(),
+  nameAr: z.string(),
+  parentId: idSchema.nullable(),
+  sortOrder: z.int(),
+});
+
+/** Category tree node as returned by GET /api/categories. */
+export type CategoryNode = z.infer<typeof categorySchema> & { children: CategoryNode[] };
+export const categoryNodeSchema: z.ZodType<CategoryNode> = categorySchema.extend({
+  get children() {
+    return z.array(categoryNodeSchema);
+  },
+});
+
+export const createCategorySchema = z.object({
+  slug: slugSchema,
+  nameEn: textSchema(120),
+  nameAr: textSchema(120),
+  parentId: idSchema.nullable().default(null),
+  sortOrder: z.int().default(0),
+});
+export const updateCategorySchema = createCategorySchema.partial();
+
+// ---------- Product & Variant ----------
+
+/** ProductImage row. Ordered by sortOrder; variantId set for colour-specific photos. */
+export const productImageSchema = z.object({
+  id: idSchema,
+  url: z.url(),
+  altEn: z.string().nullable(),
+  altAr: z.string().nullable(),
+  sortOrder: z.int(),
+  variantId: idSchema.nullable(),
+});
+
+/** Image added from the admin (after uploading the file to Supabase Storage). */
+export const productImageInputSchema = z.object({
+  url: z.url(),
+  altEn: z.string().trim().max(200).nullable().default(null),
+  altAr: z.string().trim().max(200).nullable().default(null),
+  sortOrder: z.int().min(0).default(0),
+  /** Must belong to the same product. */
+  variantId: idSchema.nullable().default(null),
+});
+
+export const updateProductImageSchema = productImageInputSchema.omit({ url: true }).partial();
+
+export const variantSchema = z.object({
+  id: idSchema,
+  sku: z.string(),
+  size: z.string(),
+  color: z.string(),
+  /** Overrides Product.basePrice when set. */
+  priceOverride: moneySchema.nullable(),
+  isActive: z.boolean(),
+  /** quantity - reserved_quantity, never negative. */
+  availableQuantity: z.int().nonnegative(),
+});
+
+/** Product in lists/grids. */
+export const productSummarySchema = z.object({
+  id: idSchema,
+  slug: slugSchema,
+  nameEn: z.string(),
+  nameAr: z.string(),
+  basePrice: moneySchema,
+  categoryId: idSchema,
+  images: z.array(productImageSchema),
+  inStock: z.boolean(),
+});
+
+/** Product detail page (GET /api/products/:slug). */
+export const productDetailSchema = productSummarySchema.extend({
+  descriptionEn: z.string(),
+  descriptionAr: z.string(),
+  isActive: z.boolean(),
+  variants: z.array(variantSchema),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+});
+
+/** GET /api/products query. */
+export const productListQuerySchema = paginationQuerySchema.extend({
+  category: slugSchema.optional(),
+  size: z.string().optional(),
+  color: z.string().optional(),
+  minPrice: z.coerce.number().int().nonnegative().optional(),
+  maxPrice: z.coerce.number().int().nonnegative().optional(),
+  inStock: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+  sort: z.enum(PRODUCT_SORTS).default('newest'),
+});
+
+/** GET /api/products/search query. */
+export const productSearchQuerySchema = paginationQuerySchema.extend({
+  q: z.string().trim().min(1).max(100),
+});
+
+// ---------- Admin product inputs ----------
+
+export const createVariantSchema = z.object({
+  sku: textSchema(64),
+  size: textSchema(32),
+  color: textSchema(32),
+  priceOverride: moneySchema.nullable().default(null),
+  isActive: z.boolean().default(true),
+  initialStock: z.int().nonnegative().default(0),
+});
+
+export const createProductSchema = z.object({
+  slug: slugSchema,
+  nameEn: textSchema(200),
+  nameAr: textSchema(200),
+  descriptionEn: z.string().trim().max(5000).default(''),
+  descriptionAr: z.string().trim().max(5000).default(''),
+  categoryId: idSchema,
+  basePrice: moneySchema,
+  isActive: z.boolean().default(true),
+  images: z
+    .array(productImageInputSchema.omit({ variantId: true }))
+    .max(20)
+    .default([]),
+  variants: z.array(createVariantSchema).min(1, 'A product needs at least one variant'),
+});
+
+/** Variants and images are managed through their own endpoints once the product exists. */
+export const updateProductSchema = createProductSchema
+  .omit({ variants: true, images: true })
+  .partial();
+
+export const updateVariantSchema = createVariantSchema.omit({ initialStock: true }).partial();
+
+// ---------- Bundle ----------
+
+export const bundleItemSchema = z.object({
+  productId: idSchema,
+  quantity: z.int().min(1),
+});
+
+export const bundleSchema = z.object({
+  id: idSchema,
+  slug: slugSchema,
+  nameEn: z.string(),
+  nameAr: z.string(),
+  discountType: z.enum(DISCOUNT_TYPES),
+  /** PERCENTAGE: 1-100. FIXED: amount off in minor units. */
+  discountValue: z.int().positive(),
+  items: z.array(bundleItemSchema.extend({ product: productSummarySchema })),
+});
+
+export const createBundleSchema = z
+  .object({
+    slug: slugSchema,
+    nameEn: textSchema(200),
+    nameAr: textSchema(200),
+    discountType: z.enum(DISCOUNT_TYPES),
+    discountValue: z.int().positive(),
+    items: z.array(bundleItemSchema).min(2, 'A bundle needs at least two products'),
+  })
+  .refine((b) => b.discountType !== 'PERCENTAGE' || b.discountValue <= 100, {
+    message: 'Percentage discount cannot exceed 100',
+    path: ['discountValue'],
+  });

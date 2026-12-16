@@ -1,0 +1,10 @@
+node_modules
+dist
+.next
+coverage
+package-lock.json
+packages/db/prisma/migrations
+# Hand-maintained spec with wide tables; don't let Prettier reflow it
+Khamara-store-documentation.md
+apps/web/next-env.d.ts
+packages/db/src/generated

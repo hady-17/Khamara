@@ -1,0 +1,1423 @@
+# 3abaya E-Commerce Platform
+
+## Full Project Documentation
+
+> **Version:** 1.1.0  
+> **Last Updated:** December 16, 2026  
+> **Author:** Hady Kaddourah  
+> **Stack:** Next.js + Express.js + Supabase + TypeScript  
+
+---
+
+## Table of Contents
+
+1. [Project Overview](#1-project-overview)
+2. [Architecture Overview](#2-architecture-overview)
+3. [Tech Stack & Dependencies](#3-tech-stack--dependencies)
+4. [Monorepo Structure](#4-monorepo-structure)
+5. [Detailed Folder & File Structure](#5-detailed-folder--file-structure)
+6. [Data Model](#6-data-model)
+7. [API Routes](#7-api-routes)
+8. [Authentication & Authorization](#8-authentication--authorization)
+9. [Core Business Logic](#9-core-business-logic)
+10. [Frontend Architecture](#10-frontend-architecture)
+11. [Logger System](#11-logger-system)
+12. [Deployment Architecture](#12-deployment-architecture)
+13. [Development Phases](#13-development-phases)
+14. [Environment Variables](#14-environment-variables)
+15. [Scripts & Commands](#15-scripts--commands)
+16. [Testing Strategy](#16-testing-strategy)
+17. [CI/CD Pipeline](#17-cicd-pipeline)
+
+---
+
+## 1. Project Overview
+
+**3abaya** is a single-store e-commerce web application for selling abayas (physical goods) in Lebanon. The platform supports Arabic (RTL) and English, features immersive 3D animations and graphics, and is built as a monorepo with a frontend-first development approach.
+
+### Key Features
+
+- **Product Catalog** — Products with variants (size, color), bundles, and category tree navigation
+- **Inventory Management** — Real-time stock tracking, timed cart holds, backorder support
+- **Order Management** — Full order lifecycle with state machine, cancellation, returns, and refunds
+- **Authentication** — Email/password, Google, Apple social login, and phone OTP via Twilio
+- **Loyalty Program** — Loyalty card system with admin PIN-verified manual point adjustments
+- **Zone-Based Shipping** — Admin-configured shipping zones for Lebanon
+- **Payment** — Cash on Delivery (Phase 1), Whish Money (future)
+- **Admin Dashboard** — Full CRUD, audit logging, RBAC with group-based roles
+- **3D Animations** — Three.js-powered immersive product experiences
+- **Bilingual** — Arabic (RTL) + English with full i18n support
+- **Structured Logging** — Pino-based logger across all services
+
+---
+
+## 2. Architecture Overview
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        CLIENT (Browser)                     │
+│                     Next.js 16 (App Router)                 │
+│            React 19 · Tailwind CSS 4 · Three.js             │
+│                   Deployed on Vercel                        │
+└──────────────────────────┬──────────────────────────────────┘
+                           │ HTTPS / REST
+┌──────────────────────────▼──────────────────────────────────┐
+│                     API SERVER                              │
+│                  Express.js 5 (TypeScript)                  │
+│          Deployed on Railway or Render                      │
+│    ┌──────────┐  ┌──────────┐  ┌──────────────┐            │
+│    │ Routes   │→ │Controller│→ │  Service      │            │
+│    └──────────┘  └──────────┘  └──────┬───────┘            │
+│                                       │                     │
+│    ┌──────────────────────────────────▼───────────────┐     │
+│    │  Prisma ORM 7  ←→  Supabase (Managed Postgres)  │     │
+│    └──────────────────────────────────────────────────┘     │
+│                                                             │
+│    ┌───────────────┐    ┌────────────────────────────┐      │
+│    │ BullMQ Workers│←──→│  Upstash Redis (Serverless)│      │
+│    └───────────────┘    └────────────────────────────┘      │
+└─────────────────────────────────────────────────────────────┘
+
+External Services:
+  • Supabase Auth (social login, OTP)
+  • Supabase Storage (product images)
+  • Twilio (phone OTP)
+  • Sentry (error tracking)
+  • GitHub Actions (CI/CD)
+```
+
+### Architecture Decisions
+
+| Decision | Choice | Rationale |
+|----------|--------|-----------|
+| Monorepo | npm workspaces | Shared types/schemas, single lockfile, simpler CI |
+| Internal packages | `@abaya/*` export TypeScript source (no build step) | `tsx` runs them in dev, Next transpiles them, `apps/api` bundles them with tsup — edits show up without rebuilding packages |
+| API style | REST | Simpler than GraphQL for <200 SKUs, CRUD-heavy |
+| Database | Supabase (Postgres) | Managed DB + Auth + Storage + Realtime in one |
+| ORM | Prisma | Type-safe queries, schema-driven migrations |
+| Queue | BullMQ + Redis | Reliable job processing for holds, notifications |
+| Deployment split | Vercel (web) + Railway (api) | Vercel can't run long-lived processes (workers) |
+| State management | Zustand | Lightweight, no boilerplate, TypeScript-native |
+| Styling | Tailwind CSS | Utility-first, RTL support, rapid prototyping |
+| Validation | Zod | Shared schemas between frontend and backend |
+
+---
+
+## 3. Tech Stack & Dependencies
+
+### Runtime Requirements
+
+| Requirement | Minimum Version |
+|-------------|-----------------|
+| Node.js | 20.9+ (LTS recommended) |
+| npm | 10+ |
+| TypeScript | 5.5+ |
+
+### Core Dependencies
+
+#### Frontend (`apps/web`)
+
+| Package | Version | Purpose |
+|---------|---------|---------|
+| `next` | `^16.5.0` | React framework (App Router, SSR/ISR) |
+| `react` | `^19.0.0` | UI library |
+| `react-dom` | `^19.0.0` | React DOM renderer |
+| `typescript` | `^5.5.0` | Type safety |
+| `tailwindcss` | `^4.3.5` | Utility-first CSS |
+| `@tailwindcss/postcss` | `^4.3.5` | PostCSS integration for Tailwind v4 |
+| `three` | `^0.170.0` | 3D graphics engine |
+| `@react-three/fiber` | `^9.0.0` | React renderer for Three.js |
+| `@react-three/drei` | `^10.7.8` | Helpers and abstractions for R3F |
+| `zustand` | `^5.0.0` | Client-side state management |
+| `next-intl` | `^4.3.0` | i18n — Arabic RTL + English |
+| `zod` | `^4.6.6` | Schema validation (shared) |
+| `@supabase/supabase-js` | `^2.110.0` | Supabase client (Auth, Storage) |
+| `@supabase/ssr` | `^0.6.0` | Supabase SSR helpers for Next.js |
+| `@sentry/nextjs` | `^11.10.0` | Error tracking & performance |
+
+#### Backend (`apps/api`)
+
+| Package | Version | Purpose |
+|---------|---------|---------|
+| `express` | `^5.3.0` | HTTP server framework |
+| `typescript` | `^5.5.0` | Type safety |
+| `@prisma/client` | `^7.9.0` | Database client (generated by the `prisma-client` generator into `packages/db/src/generated`) |
+| `@prisma/adapter-pg` + `pg` | `^7.9.0` / `^8.13.0` | Prisma 7 driver adapter for Postgres |
+| `prisma` | `^7.9.0` | ORM CLI + migration engine |
+| `bullmq` | `^6.7.0` | Redis-backed job queue |
+| `@upstash/redis` | `^1.34.0` | Serverless Redis client |
+| `zod` | `^4.6.6` | Request/response validation |
+| `@sentry/node` | `^11.10.0` | Error tracking |
+| `helmet` | `^8.0.0` | HTTP security headers |
+| `cors` | `^2.8.5` | CORS configuration |
+| `compression` | `^1.8.0` | Response compression |
+| `express-rate-limit` | `^7.5.0` | Rate limiting |
+| `bcryptjs` | `^3.0.0` | Password/PIN hashing |
+| `jsonwebtoken` | `^9.0.0` | JWT handling |
+| `twilio` | `^5.5.0` | SMS OTP via Twilio |
+| `tsx` | `^4.19.0` | TypeScript execution + watch mode (dev) |
+| `tsup` | `^9.0.0` | Production bundle (inlines `@abaya/*`, npm deps stay external) |
+
+#### Shared Packages
+
+| Package | Location | Purpose |
+|---------|----------|---------|
+| `@abaya/shared` | `packages/shared` | Zod schemas, TypeScript types, constants |
+| `@abaya/db` | `packages/db` | Prisma schema, client, seed scripts |
+| `@abaya/queue` | `packages/queue` | BullMQ job definitions + workers |
+| `@abaya/logger` | `packages/logger` | Pino-based structured logging |
+
+#### Logger (`packages/logger`)
+
+| Package | Version | Purpose |
+|---------|---------|---------|
+| `pino` | `^10.4.0` | Structured JSON logger |
+| `pino-pretty` | `^13.0.0` | Human-readable dev output |
+| `pino-http` | `^11.0.0` | HTTP request logging middleware |
+
+#### Dev Dependencies (Root / Shared)
+
+| Package | Version | Purpose |
+|---------|---------|---------|
+| `vitest` | `^5.1.2` | Unit & integration testing |
+| `@playwright/test` | `^1.53.0` | End-to-end testing |
+| `eslint` | `^9.0.0` | Linting |
+| `prettier` | `^3.4.0` | Code formatting |
+| `husky` | `^9.1.0` | Git hooks |
+| `lint-staged` | `^15.3.0` | Pre-commit lint runner |
+| `@types/node` | `^22.0.0` | Node.js type definitions |
+| `@types/express` | `^5.0.0` | Express type definitions |
+
+---
+
+## 4. Monorepo Structure
+
+```
+abaya-store/
+├── apps/
+│   ├── web/                    # Next.js 16 frontend
+│   └── api/                    # Express.js 5 backend
+├── packages/
+│   ├── shared/                 # Zod schemas, TS types, constants
+│   ├── db/                     # Prisma schema, client, seeds
+│   ├── queue/                  # BullMQ job definitions + workers
+│   └── logger/                 # Pino structured logging
+├── .github/
+│   └── workflows/              # CI/CD pipelines
+├── docker-compose.yml          # Local Redis + dev services
+├── package.json                # Root workspace config
+├── tsconfig.base.json          # Shared TS config
+├── .env.example                # Env template for the whole repo (see §14)
+├── eslint.config.js            # Root ESLint config (ESLint 9 flat config)
+├── .prettierrc                 # Prettier config
+├── vitest.config.ts            # Root test config (runs {apps,packages}/*/src/**/*.test.ts)
+└── README.md
+```
+
+### Workspace Configuration (`package.json`)
+
+```json
+{
+  "name": "abaya-store",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "dev:web": "npm run dev -w apps/web",
+    "dev:api": "npm run dev -w apps/api",
+    "build": "npm run build --workspaces --if-present",
+    "build:web": "npm run build -w apps/web",
+    "build:api": "npm run build -w apps/api",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "db:migrate": "npm run migrate -w packages/db",
+    "db:seed": "npm run seed -w packages/db",
+    "db:studio": "npm run studio -w packages/db"
+  }
+}
+```
+
+---
+
+## 5. Detailed Folder & File Structure
+
+### `apps/web/` — Next.js 16 Frontend
+
+```
+apps/web/
+├── public/
+│   ├── fonts/
+│   ├── images/
+│   └── models/                   # 3D model assets (.glb, .gltf)
+├── src/
+│   ├── app/
+│   │   ├── [locale]/             # i18n dynamic segment
+│   │   │   ├── layout.tsx        # Root layout (RTL/LTR, fonts)
+│   │   │   ├── page.tsx          # Home / landing page
+│   │   │   ├── products/
+│   │   │   │   ├── page.tsx      # Product listing
+│   │   │   │   └── [slug]/
+│   │   │   │       └── page.tsx  # Product detail + 3D view
+│   │   │   ├── cart/
+│   │   │   │   └── page.tsx      # Cart page
+│   │   │   ├── checkout/
+│   │   │   │   └── page.tsx      # Checkout flow
+│   │   │   ├── auth/
+│   │   │   │   ├── login/
+│   │   │   │   │   └── page.tsx
+│   │   │   │   ├── register/
+│   │   │   │   │   └── page.tsx
+│   │   │   │   └── callback/
+│   │   │   │       └── page.tsx  # OAuth callback
+│   │   │   ├── account/
+│   │   │   │   ├── page.tsx      # Profile overview
+│   │   │   │   ├── orders/
+│   │   │   │   │   └── page.tsx  # Order history
+│   │   │   │   ├── addresses/
+│   │   │   │   │   └── page.tsx  # Address management
+│   │   │   │   └── loyalty/
+│   │   │   │       └── page.tsx  # Loyalty card & points
+│   │   │   └── admin/            # Admin dashboard (protected)
+│   │   │       ├── layout.tsx    # Admin shell layout
+│   │   │       ├── page.tsx      # Admin overview / stats
+│   │   │       ├── products/
+│   │   │       │   ├── page.tsx  # Product list (CRUD)
+│   │   │       │   ├── new/
+│   │   │       │   │   └── page.tsx
+│   │   │       │   └── [id]/
+│   │   │       │       └── page.tsx  # Edit product
+│   │   │       ├── orders/
+│   │   │       │   ├── page.tsx
+│   │   │       │   └── [id]/
+│   │   │       │       └── page.tsx
+│   │   │       ├── customers/
+│   │   │       │   └── page.tsx
+│   │   │       ├── inventory/
+│   │   │       │   └── page.tsx
+│   │   │       ├── shipping/
+│   │   │       │   └── page.tsx  # Shipping zone config
+│   │   │       ├── loyalty/
+│   │   │       │   └── page.tsx  # Loyalty management
+│   │   │       ├── settings/
+│   │   │       │   └── page.tsx  # Store config
+│   │   │       └── audit-log/
+│   │   │           └── page.tsx  # Audit trail viewer
+│   │   └── api/                  # Next.js route handlers (if needed)
+│   ├── components/
+│   │   ├── ui/                   # Base UI components
+│   │   │   ├── Button.tsx
+│   │   │   ├── Input.tsx
+│   │   │   ├── Modal.tsx
+│   │   │   ├── Badge.tsx
+│   │   │   ├── Card.tsx
+│   │   │   ├── Select.tsx
+│   │   │   ├── Table.tsx
+│   │   │   ├── Toast.tsx
+│   │   │   ├── Skeleton.tsx
+│   │   │   └── Spinner.tsx
+│   │   ├── layout/
+│   │   │   ├── Header.tsx
+│   │   │   ├── Footer.tsx
+│   │   │   ├── Sidebar.tsx       # Admin sidebar
+│   │   │   ├── MobileNav.tsx
+│   │   │   └── LocaleSwitcher.tsx
+│   │   ├── product/
+│   │   │   ├── ProductCard.tsx
+│   │   │   ├── ProductGrid.tsx
+│   │   │   ├── VariantSelector.tsx
+│   │   │   ├── ProductGallery.tsx
+│   │   │   └── BundleCard.tsx
+│   │   ├── cart/
+│   │   │   ├── CartDrawer.tsx
+│   │   │   ├── CartItem.tsx
+│   │   │   └── CartSummary.tsx
+│   │   ├── checkout/
+│   │   │   ├── CheckoutForm.tsx
+│   │   │   ├── AddressForm.tsx
+│   │   │   ├── ShippingSummary.tsx
+│   │   │   └── OrderConfirmation.tsx
+│   │   ├── three/                # 3D components (React Three Fiber)
+│   │   │   ├── Scene.tsx
+│   │   │   ├── ProductModel.tsx
+│   │   │   ├── HeroAnimation.tsx
+│   │   │   └── TransitionEffect.tsx
+│   │   └── admin/
+│   │       ├── AdminTable.tsx
+│   │       ├── StatsCard.tsx
+│   │       ├── OrderTimeline.tsx
+│   │       ├── PinDialog.tsx     # PIN entry for sensitive ops
+│   │       └── AuditLogEntry.tsx
+│   ├── hooks/
+│   │   ├── useCart.ts
+│   │   ├── useAuth.ts
+│   │   ├── useProducts.ts
+│   │   ├── useOrders.ts
+│   │   └── useMediaQuery.ts
+│   ├── stores/                   # Zustand stores
+│   │   ├── cartStore.ts
+│   │   ├── authStore.ts
+│   │   └── uiStore.ts
+│   ├── lib/
+│   │   ├── api.ts                # API client (fetch wrapper)
+│   │   ├── supabase/
+│   │   │   ├── client.ts         # Browser Supabase client
+│   │   │   └── server.ts         # Server-side Supabase client
+│   │   ├── utils.ts              # General helpers
+│   │   └── formatters.ts         # Currency, date, etc.
+│   ├── mocks/                    # Mock data layer
+│   │   ├── index.ts              # Mock data registry
+│   │   ├── products.ts
+│   │   ├── categories.ts
+│   │   ├── orders.ts
+│   │   └── README.md             # How to use mocks
+│   ├── i18n/                     # next-intl setup
+│   │   ├── routing.ts            # Locales, default locale, RTL helper
+│   │   ├── request.ts            # Loads messages per request
+│   │   └── navigation.ts         # Locale-aware Link, redirect, useRouter
+│   ├── messages/                 # i18n translation files
+│   │   ├── en.json
+│   │   └── ar.json
+│   ├── styles/
+│   │   └── globals.css           # Tailwind import + @theme design tokens
+│   └── proxy.ts                  # i18n routing + auth redirect (Next 16's renamed middleware.ts)
+├── next.config.ts
+├── postcss.config.mjs
+├── tsconfig.json
+├── vitest.config.ts
+└── package.json
+```
+
+### `apps/api/` — Express.js 5 Backend
+
+```
+apps/api/
+├── src/
+│   ├── index.ts                  # Server entry — bootstrap Express
+│   ├── app.ts                    # Express app setup (middleware stack)
+│   ├── lib/
+│   │   └── http-error.ts         # HttpError class thrown by routes/services
+│   ├── config/
+│   │   ├── env.ts                # Environment variable validation (Zod)
+│   │   ├── cors.ts               # CORS config
+│   │   └── rate-limit.ts         # Rate limiter config
+│   ├── middleware/
+│   │   ├── auth.ts               # JWT / Supabase token verification
+│   │   ├── rbac.ts               # Role-based access control guard
+│   │   ├── validate.ts           # Zod validation middleware
+│   │   ├── error-handler.ts      # Global error handler
+│   │   ├── request-id.ts         # Attach unique request ID
+│   │   └── audit.ts              # Audit log middleware for admin routes
+│   ├── modules/
+│   │   ├── product/
+│   │   │   ├── product.router.ts
+│   │   │   ├── product.controller.ts
+│   │   │   ├── product.service.ts
+│   │   │   └── product.validator.ts
+│   │   ├── category/
+│   │   │   ├── category.router.ts
+│   │   │   ├── category.controller.ts
+│   │   │   ├── category.service.ts
+│   │   │   └── category.validator.ts
+│   │   ├── cart/
+│   │   │   ├── cart.router.ts
+│   │   │   ├── cart.controller.ts
+│   │   │   ├── cart.service.ts
+│   │   │   └── cart.validator.ts
+│   │   ├── order/
+│   │   │   ├── order.router.ts
+│   │   │   ├── order.controller.ts
+│   │   │   ├── order.service.ts
+│   │   │   ├── order.validator.ts
+│   │   │   └── order.state-machine.ts  # Order status transitions
+│   │   ├── auth/
+│   │   │   ├── auth.router.ts
+│   │   │   ├── auth.controller.ts
+│   │   │   ├── auth.service.ts
+│   │   │   └── auth.validator.ts
+│   │   ├── user/
+│   │   │   ├── user.router.ts
+│   │   │   ├── user.controller.ts
+│   │   │   ├── user.service.ts
+│   │   │   └── user.validator.ts
+│   │   ├── inventory/
+│   │   │   ├── inventory.router.ts
+│   │   │   ├── inventory.controller.ts
+│   │   │   ├── inventory.service.ts
+│   │   │   └── inventory.validator.ts
+│   │   ├── shipping/
+│   │   │   ├── shipping.router.ts
+│   │   │   ├── shipping.controller.ts
+│   │   │   ├── shipping.service.ts
+│   │   │   └── shipping.validator.ts
+│   │   ├── loyalty/
+│   │   │   ├── loyalty.router.ts
+│   │   │   ├── loyalty.controller.ts
+│   │   │   ├── loyalty.service.ts
+│   │   │   └── loyalty.validator.ts
+│   │   ├── payment/
+│   │   │   ├── payment.router.ts
+│   │   │   ├── payment.controller.ts
+│   │   │   ├── payment.service.ts
+│   │   │   └── payment.validator.ts
+│   │   ├── admin/
+│   │   │   ├── admin.router.ts
+│   │   │   ├── admin.controller.ts
+│   │   │   └── admin.service.ts
+│   │   ├── audit/
+│   │   │   ├── audit.router.ts
+│   │   │   ├── audit.controller.ts
+│   │   │   └── audit.service.ts
+│   │   └── health/
+│   │       └── health.router.ts  # GET /api/health
+│   ├── workers/                  # BullMQ workers
+│   │   ├── index.ts              # Worker bootstrap
+│   │   ├── cart-hold.worker.ts   # Release expired cart holds
+│   │   ├── order.worker.ts       # Order processing jobs
+│   │   └── notification.worker.ts # Email/SMS notifications
+│   └── types/
+│       └── express.d.ts          # Express type augmentation
+├── tsconfig.json
+├── vitest.config.ts
+└── package.json
+```
+
+### `packages/shared/`
+
+```
+packages/shared/
+├── src/
+│   ├── index.ts                  # Barrel export
+│   ├── schemas/                  # Zod schemas (shared validation)
+│   │   ├── product.schema.ts
+│   │   ├── cart.schema.ts
+│   │   ├── order.schema.ts
+│   │   ├── user.schema.ts
+│   │   ├── auth.schema.ts
+│   │   ├── shipping.schema.ts
+│   │   ├── loyalty.schema.ts
+│   │   └── common.schema.ts      # Pagination, ID, etc.
+│   ├── types/
+│   │   ├── product.types.ts      # Inferred from Zod schemas
+│   │   ├── order.types.ts
+│   │   ├── user.types.ts
+│   │   ├── cart.types.ts
+│   │   ├── api.types.ts          # ApiSuccess, ApiError, Paginated, paginationMeta()
+│   │   └── enums.ts              # Const tuples + union types (OrderStatus, PaymentMethod, …)
+│   ├── constants/
+│   │   ├── order-status.ts       # ORDER_TRANSITIONS, canTransition(), requiresPin()
+│   │   ├── roles.ts              # Permissions ("products:read"), OWNER_ROLE, hasPermission()
+│   │   └── config.ts             # Currency, locales, pagination, auth limits
+│   └── __tests__/                # Vitest: state machine, permissions, schemas
+├── tsconfig.json
+└── package.json
+```
+
+### `packages/db/`
+
+```
+packages/db/
+├── prisma/
+│   ├── schema.prisma             # Full database schema
+│   ├── migrations/               # Migrations (init includes CHECKs, RLS, sequence start)
+│   └── seed.ts                   # Idempotent dev seed (config, Owner role, zones, catalog)
+├── src/
+│   ├── index.ts                  # Prisma client singleton (pg driver adapter) + type exports
+│   ├── generated/prisma/         # Generated client (gitignored, `prisma generate` on install)
+│   └── __tests__/enums.test.ts   # Prisma enums ↔ @abaya/shared
+├── prisma.config.ts              # Prisma 7 config: schema, migrations, seed, datasource URL
+├── tsconfig.json
+└── package.json
+```
+
+### `packages/queue/`
+
+```
+packages/queue/
+├── src/
+│   ├── index.ts                  # Queue + worker exports
+│   ├── connection.ts             # Redis/Upstash connection config
+│   ├── queues/
+│   │   ├── cart-hold.queue.ts    # Cart hold expiry queue
+│   │   ├── order.queue.ts        # Order processing queue
+│   │   └── notification.queue.ts # Notification dispatch queue
+│   └── jobs/
+│       ├── cart-hold.job.ts      # Job payload types
+│       ├── order.job.ts
+│       └── notification.job.ts
+├── tsconfig.json
+└── package.json
+```
+
+### `packages/logger/`
+
+```
+packages/logger/
+├── src/
+│   ├── index.ts                  # Public exports
+│   ├── logger.ts                 # Factory: createLogger(service, options)
+│   ├── http.ts                   # httpLogger() — pino-http middleware + request context
+│   ├── transports.ts             # Console (dev pretty), JSON stdout (prod)
+│   ├── context.ts                # AsyncLocalStorage: requestId, userId
+│   ├── redact.ts                 # Censored paths (auth headers, password, pin, otp, tokens)
+│   └── levels.ts                 # debug, info, warn, error, fatal
+├── tsconfig.json
+└── package.json
+```
+
+### `.github/workflows/`
+
+```
+.github/
+└── workflows/
+    ├── ci.yml                    # Lint + type-check + unit tests
+    ├── e2e.yml                   # Playwright E2E tests
+    ├── deploy-web.yml            # Deploy Next.js to Vercel
+    └── deploy-api.yml            # Deploy Express to Railway/Render
+```
+
+---
+
+## 6. Data Model
+
+### Entity Relationship Summary
+
+```
+User ──< Address
+User ──< Order ──< OrderItem ──> Variant
+User ──< Cart ──< CartItem ──> Variant
+User ──< LoyaltyCard ──< LoyaltyTx
+Category (self-referencing tree) ──< Product ──< Variant ──< Inventory
+Product ──< ProductImage >── Variant (optional, colour-specific photos)
+Product ──< BundleItem >── Bundle
+Order ──< Payment
+OrderItem ──< Return (returns are per item)
+ShippingZone (standalone, admin-configured)
+AuditLog (standalone, all admin actions)
+StoreConfig (singleton, store settings)
+```
+
+### Prisma Models
+
+| Model | Purpose | Key Fields |
+|-------|---------|------------|
+| **User** | Customer & admin accounts | `id`, `email`, `phone`, `full_name`, `role_group_id`, `pin_hash` |
+| **RoleGroup** | Group-based RBAC | `id`, `name`, `permissions` (JSON) |
+| **Address** | Delivery addresses | `id`, `user_id`, `label`, `line1`, `city`, `region`, `is_default` |
+| **Category** | Self-referencing tree | `id`, `name_en`, `name_ar`, `slug`, `parent_id`, `sort_order` |
+| **Product** | Abaya product | `id`, `name_en`, `name_ar`, `slug`, `description_en`, `description_ar`, `category_id`, `is_active`, `base_price` |
+| **ProductImage** | Ordered product photos (Supabase Storage URLs) | `id`, `product_id`, `variant_id` (nullable), `url`, `alt_en`, `alt_ar`, `sort_order` |
+| **Variant** | Size/color combo | `id`, `product_id`, `sku`, `size`, `color`, `price_override`, `is_active` |
+| **Inventory** | Stock per variant | `id`, `variant_id`, `quantity`, `reserved_quantity`, `warehouse` |
+| **Bundle** | Product bundle | `id`, `name_en`, `name_ar`, `slug`, `discount_type`, `discount_value` |
+| **BundleItem** | Bundle ↔ Product join | `id`, `bundle_id`, `product_id`, `quantity` |
+| **Cart** | Shopping cart | `id`, `user_id` (nullable for guest), `session_id`, `expires_at` |
+| **CartItem** | Cart line item | `id`, `cart_id`, `variant_id`, `quantity`, `hold_expires_at` |
+| **Order** | Customer order | `id`, `order_number`, `user_id`, `status`, `currency`, `subtotal`, `shipping_fee`, `total`, `address_snapshot`, `notes` |
+| **OrderItem** | Order line item | `id`, `order_id`, `variant_id`, `quantity`, `unit_price`, `product_snapshot` |
+| **Payment** | Payment record | `id`, `order_id`, `method` (COD / WHISH), `status`, `amount`, `reference` |
+| **ShippingZone** | Delivery zones | `id`, `name_en`, `name_ar`, `regions` (JSON), `fee`, `est_days` |
+| **LoyaltyCard** | Customer loyalty | `id`, `user_id`, `card_number`, `points_balance` |
+| **LoyaltyTx** | Points transactions | `id`, `loyalty_card_id`, `points`, `type` (EARN/REDEEM/MANUAL), `admin_id`, `note` |
+| **Return** | Per-item return requests | `id`, `order_id`, `order_item_id`, `quantity`, `reason`, `status` (REQUESTED/APPROVED/REJECTED/REFUNDED), `admin_id`, `refund_amount` |
+| **AuditLog** | Admin action log | `id`, `admin_id`, `action`, `entity`, `entity_id`, `before` (JSON), `after` (JSON), `ip` |
+| **StoreConfig** | Store settings singleton | `id`, `store_name`, `cart_hold_minutes`, `loyalty_points_per_usd`, `default_locale` |
+
+### Stock Reservation (Atomic SQL)
+
+To prevent race conditions on concurrent add-to-cart:
+
+```sql
+UPDATE "inventory"
+SET "reserved_quantity" = "reserved_quantity" + @qty
+WHERE "variant_id" = @variantId
+  AND ("quantity" - "reserved_quantity") >= @qty
+RETURNING *;
+```
+
+Verified against Postgres: 25 concurrent single-unit reservations on a variant with 10 in stock → exactly 10 succeed.
+
+### Database Conventions
+
+| Concern | Convention |
+|---------|-----------|
+| Naming | Prisma models PascalCase / fields camelCase; Postgres tables and columns snake_case via `@@map` / `@map` (e.g. `Inventory.reservedQuantity` → `inventory.reserved_quantity`) |
+| IDs | UUID everywhere. `User.id` has no default: it is the Supabase Auth user id |
+| Timestamps | `timestamptz` |
+| Integrity | CHECK constraints in the init migration: no negative stock/money, positive quantities, `store_config` singleton (`id = 1`), carts must have a user or session, bundle percentage ≤ 100; partial unique index for one default address per user |
+| Order numbers | `orders.order_number` sequence starts at 10001 |
+| Row Level Security | Enabled (no policies) on every table so Supabase's anon/authenticated roles can't reach data through the REST API; the API connects as `postgres`, which bypasses RLS. **New tables in later migrations must enable RLS too.** |
+| Extra models | `OrderStatusEvent` (status history for the admin order timeline) |
+| Enum sync | `packages/db/src/__tests__/enums.test.ts` fails if Prisma enums drift from `@abaya/shared` |
+
+If 0 rows returned → insufficient stock → reject the add-to-cart.
+
+---
+
+## 7. API Routes
+
+### Public Routes
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/products` | List products (paginated, filterable) |
+| `GET` | `/api/products/:slug` | Product detail + variants |
+| `GET` | `/api/products/search?q=` | Full-text search |
+| `GET` | `/api/categories` | Category tree |
+| `GET` | `/api/categories/:slug/products` | Products by category |
+| `GET` | `/api/bundles` | Active bundles |
+| `GET` | `/api/bundles/:slug` | Bundle detail |
+| `GET` | `/api/shipping-zones` | Available shipping zones |
+
+### Cart Routes (Guest + Authenticated)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/cart` | Get current cart |
+| `POST` | `/api/cart/items` | Add item to cart (triggers stock hold) |
+| `PATCH` | `/api/cart/items/:id` | Update quantity |
+| `DELETE` | `/api/cart/items/:id` | Remove item (releases hold) |
+| `POST` | `/api/cart/merge` | Merge guest cart into user cart |
+
+### Auth Routes
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/api/auth/register` | Email/password registration |
+| `POST` | `/api/auth/login` | Email/password login |
+| `POST` | `/api/auth/otp/send` | Send phone OTP via Twilio |
+| `POST` | `/api/auth/otp/verify` | Verify phone OTP |
+| `POST` | `/api/auth/social` | Social login callback handler |
+| `POST` | `/api/auth/refresh` | Refresh access token |
+| `POST` | `/api/auth/logout` | Logout / revoke session |
+
+### Checkout Routes (Authenticated)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/api/checkout` | Create order from cart |
+| `POST` | `/api/checkout/guest` | Guest checkout (requires extra info) |
+
+### Customer Account Routes (Authenticated)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/account/profile` | Get profile |
+| `PATCH` | `/api/account/profile` | Update profile |
+| `GET` | `/api/account/addresses` | List addresses |
+| `POST` | `/api/account/addresses` | Add address |
+| `PATCH` | `/api/account/addresses/:id` | Update address |
+| `DELETE` | `/api/account/addresses/:id` | Delete address |
+| `GET` | `/api/account/orders` | Order history |
+| `GET` | `/api/account/orders/:id` | Order detail |
+| `GET` | `/api/account/loyalty` | Loyalty card & points history |
+
+### Admin Routes (Authenticated + RBAC)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/admin/dashboard` | Stats overview |
+| `CRUD` | `/api/admin/products` | Product management |
+| `CRUD` | `/api/admin/categories` | Category management |
+| `CRUD` | `/api/admin/bundles` | Bundle management |
+| `GET` | `/api/admin/orders` | All orders |
+| `PATCH` | `/api/admin/orders/:id/status` | Update order status |
+| `POST` | `/api/admin/orders/:id/cancel` | Cancel order |
+| `CRUD` | `/api/admin/shipping-zones` | Shipping zone config |
+| `GET` | `/api/admin/inventory` | Inventory overview |
+| `PATCH` | `/api/admin/inventory/:variantId` | Update stock |
+| `GET` | `/api/admin/customers` | Customer list |
+| `GET` | `/api/admin/customers/:id` | Customer detail |
+| `POST` | `/api/admin/loyalty/:cardId/adjust` | Manual points (requires PIN) |
+| `POST` | `/api/admin/returns` | Process return (requires PIN) |
+| `PATCH` | `/api/admin/returns/:id` | Update return status |
+| `GET` | `/api/admin/audit-log` | Audit trail |
+| `CRUD` | `/api/admin/roles` | Role group management |
+| `CRUD` | `/api/admin/users` | Admin user management |
+| `PATCH` | `/api/admin/settings` | Store configuration |
+
+---
+
+## 8. Authentication & Authorization
+
+### Authentication Methods
+
+| Method | Provider | Flow |
+|--------|----------|------|
+| Email + Password | Supabase Auth | Standard sign-up/sign-in |
+| Google | Supabase Auth (OAuth) | Redirect → callback → session |
+| Apple | Supabase Auth (OAuth) | Redirect → callback → session |
+| Phone OTP | Supabase Auth + Twilio | Send SMS → verify code → session |
+
+### RBAC (Role-Based Access Control)
+
+- **Group-based roles** stored in `RoleGroup` table
+- Each group has a `permissions` JSON array (e.g., `["products:read", "products:write", "orders:read"]`)
+- Initial role: **Owner** (full permissions) — the owner can create more roles and admin accounts
+- Middleware checks `req.user.permissions` against route-required permissions
+
+### Admin PIN System
+
+Sensitive operations require a 4-6 digit admin PIN:
+
+- **Loyalty point manual adjustments** — prevents unauthorized point grants
+- **Return approvals / refunds** — approving or refunding a return (rejecting doesn't need the PIN)
+- PIN is **bcrypt-hashed** in the `User.pin_hash` column
+- Sent in request body, verified server-side before processing
+
+---
+
+## 9. Core Business Logic
+
+### Order State Machine
+
+```
+   PENDING ──► CONFIRMED ──► PROCESSING ──► SHIPPED ──► DELIVERED ──► RETURNED
+      │            │             │             │                    (automatic, when every
+      └────────────┴─────────────┴─────────────┴──► CANCELLED        item is refunded)
+                    (admin only; customer must contact store)
+```
+
+- Transitions live in `packages/shared/src/constants/order-status.ts` (`ORDER_TRANSITIONS`); the API enforces them and the admin UI uses `adminTransitions()` to show only valid actions.
+- `DELIVERED → RETURNED` is system-only: it happens when the last item's return is refunded. Admins never set it directly.
+
+### Returns (per item)
+
+Returning one item doesn't change the order's status. Each `Return` covers one order item (and a quantity of it) and has its own lifecycle:
+
+```
+   REQUESTED ──► APPROVED ──► REFUNDED
+       │          (PIN)        (PIN)
+       └───────► REJECTED
+```
+
+1. Customer contacts the store; an admin logs the return (`POST /api/admin/returns`) → `REQUESTED`
+2. Admin approves (PIN) or rejects (no PIN)
+3. Admin refunds (PIN, with `refundAmount`) → `REFUNDED`
+4. If every item on the order is now fully refunded → order moves to `RETURNED`
+
+Only `DELIVERED` orders accept returns. Transitions live in `constants/return-status.ts`.
+
+### Cart Hold System
+
+1. **Add to Cart** → Atomic stock reservation (`reserved_quantity += qty`)
+2. **BullMQ delayed job** scheduled at `cart_hold_minutes` (admin-configurable via `StoreConfig`)
+3. **On expiry** → Worker releases reservation (`reserved_quantity -= qty`), removes `CartItem`
+4. **On checkout** → Reservation converts to actual stock decrement
+5. **On item removal** → Immediate release of reservation
+
+### Guest-to-User Cart Merge
+
+When a guest logs in or registers:
+
+1. Find guest cart by `session_id`
+2. Find or create user cart by `user_id`
+3. For each guest cart item:
+   - If variant exists in user cart → take higher quantity
+   - If not → move item to user cart
+4. Delete guest cart
+5. Re-validate all stock holds
+
+---
+
+## 10. Frontend Architecture
+
+### Mock Data Layer
+
+The frontend is built first using a mock data layer, controlled by a single environment variable:
+
+```env
+NEXT_PUBLIC_USE_MOCK=true   # Use mock data
+NEXT_PUBLIC_USE_MOCK=false  # Use real API
+```
+
+**Pattern:**
+
+```typescript
+// src/lib/api.ts
+import { mockProducts } from '@/mocks/products';
+
+export async function getProducts() {
+  if (process.env.NEXT_PUBLIC_USE_MOCK === 'true') {
+    return mockProducts;
+  }
+  const res = await fetch(`${API_URL}/api/products`);
+  return res.json();
+}
+```
+
+### i18n & RTL
+
+- **Library:** `next-intl` v4.3+
+- **Locales:** `en`, `ar`
+- **URL structure:** `/en/products`, `/ar/products`
+- **RTL handling:** `dir` attribute on `<html>` tag, Tailwind `rtl:` variant
+- **Default locale:** `ar` (requests to `/` redirect to `/ar` via `src/proxy.ts`)
+- **Font:** IBM Plex Sans Arabic via `next/font` (Arabic + Latin subsets)
+- **Translation files:** `src/messages/en.json`, `src/messages/ar.json`
+
+### State Management
+
+| Store | Library | Purpose |
+|-------|---------|---------|
+| Cart | Zustand + persist | Cart items, quantities, totals |
+| Auth | Zustand | User session, tokens |
+| UI | Zustand | Modals, sidebar, locale |
+
+### 3D Graphics
+
+| Package | Purpose |
+|---------|---------|
+| `three` | Core 3D engine |
+| `@react-three/fiber` | React declarative renderer |
+| `@react-three/drei` | Helpers (OrbitControls, Environment, etc.) |
+
+Used for:
+- Hero section immersive animations
+- Product 3D model viewer (`.glb` / `.gltf` assets)
+- Page transition effects
+- Interactive product showcases
+
+---
+
+## 11. Logger System
+
+### Package: `@abaya/logger`
+
+A shared Pino-based structured logging package used by both `apps/web` and `apps/api`.
+
+### Factory API
+
+```typescript
+import { createLogger } from '@abaya/logger';
+
+// level defaults to $LOG_LEVEL then 'info'; pretty defaults to NODE_ENV !== 'production'
+const logger = createLogger('api', { level: 'info' });
+
+logger.info({ orderId: '123' }, 'Order created');
+logger.error({ err, userId: '456' }, 'Payment failed');
+```
+
+### Transports
+
+| Environment | Transport | Format |
+|-------------|-----------|--------|
+| Development | `pino-pretty` (stdout) | Colorized human-readable |
+| Production | JSON (stdout) | Structured JSON for log aggregation |
+
+### Context Enrichment
+
+Every log entry automatically includes:
+
+- `service` — Which app/package emitted it
+- `requestId` — Unique per-request ID (via `request-id` middleware)
+- `userId` — Authenticated user ID (when available)
+- `timestamp` — ISO-8601 timestamp
+- `level` — `debug` / `info` / `warn` / `error` / `fatal`
+
+`requestId` and `userId` come from an `AsyncLocalStorage` context opened by `httpLogger`, so any logger call made while handling a request (services, Prisma hooks, etc.) carries them without passing anything around. The auth middleware calls `setUserId(user.id)` once the user is known.
+
+### Redaction
+
+`authorization` / `cookie` headers and any `password`, `pin`, `otp`, `token`, `accessToken`, `refreshToken` or `secret` field (top level or one level deep, e.g. `body.password`) are replaced with `[REDACTED]`. Paths live in `src/redact.ts`; pino wildcards match a single level, so add deeper paths explicitly if needed.
+
+### HTTP Request Logging
+
+```typescript
+import { httpLogger } from '@abaya/logger';
+
+// In Express app setup, after the request-id middleware (its id is reused)
+app.use(httpLogger(logger, { ignorePaths: ['/api/health'] }));
+```
+
+Logs one line per request: method, URL, status code, response time, content length. Level is `info` for 2xx/3xx, `warn` for 4xx, `error` for 5xx. Headers and bodies are not logged.
+
+---
+
+## 12. Deployment Architecture
+
+```
+┌───────────────┐     ┌──────────────────┐     ┌─────────────────┐
+│    Vercel      │     │  Railway/Render   │     │    Supabase      │
+│   (Next.js)   │────▶│  (Express API)    │────▶│  (Postgres +     │
+│   apps/web     │     │  apps/api         │     │   Auth + Storage) │
+│               │     │  + BullMQ Workers │     │                   │
+└───────────────┘     └────────┬──────────┘     └──────────────────┘
+                               │
+                      ┌────────▼──────────┐
+                      │  Upstash Redis    │
+                      │  (Serverless)     │
+                      └───────────────────┘
+```
+
+| Service | Host | Purpose |
+|---------|------|---------|
+| Next.js Frontend | Vercel | SSR/ISR, static assets, CDN |
+| Express API | Railway or Render | REST API + BullMQ workers |
+| PostgreSQL | Supabase | Primary database |
+| Auth | Supabase Auth | Authentication provider |
+| File Storage | Supabase Storage | Product images |
+| Redis | Upstash | BullMQ queue backend, caching |
+| Error Tracking | Sentry | Error + performance monitoring |
+| CI/CD | GitHub Actions | Automated testing + deployment |
+| SMS | Twilio | Phone OTP verification |
+
+---
+
+## 13. Development Phases
+
+### Phase 1 — Foundation & Scaffolding (Week 1-2)
+
+**Goal:** Monorepo setup, shared configs, dev environment ready.
+
+- [x] Initialize monorepo with npm workspaces
+- [x] Configure TypeScript (`tsconfig.base.json` + per-app configs)
+- [x] Set up Tailwind CSS 4 with PostCSS
+- [x] Configure `next-intl` with Arabic RTL + English
+- [x] Build `packages/logger` (Pino factory, transports, HTTP middleware)
+- [x] Build `packages/shared` (initial Zod schemas, types, enums)
+- [x] Set up `packages/db` (Prisma schema, Supabase connection)
+- [x] Configure ESLint, Prettier, Husky, lint-staged
+- [x] `docker-compose.yml` for local Redis
+- [x] Root `.env.example` with all variables documented
+
+### Phase 2 — Frontend Shell & UI (Week 3-5)
+
+**Goal:** Complete UI with mock data — the store looks and feels finished.
+
+- [ ] Design system: base UI components (Button, Input, Modal, Card, etc.)
+- [ ] Layout components (Header, Footer, MobileNav, LocaleSwitcher)
+- [ ] Mock data layer (`NEXT_PUBLIC_USE_MOCK=true`)
+- [ ] Home page with Three.js hero animation
+- [ ] Product listing page with filters and search
+- [ ] Product detail page with variant selector + 3D viewer
+- [ ] Category pages with tree navigation
+- [ ] Cart drawer + cart page
+- [ ] Checkout flow (address form, shipping selection, COD confirmation)
+- [ ] Auth pages (login, register, social login UI)
+- [ ] Customer account pages (profile, orders, addresses, loyalty)
+- [ ] Admin dashboard shell + all admin pages
+- [ ] Responsive design + RTL verification
+
+### Phase 3 — Backend API (Week 6-8)
+
+**Goal:** Complete REST API, database ready, all business logic implemented.
+
+- [ ] Express.js 5 app setup with middleware stack
+- [ ] Prisma schema finalization + first migration
+- [ ] Seed script with sample data
+- [ ] Implement all API modules:
+  - Products, Categories, Bundles (CRUD + public read)
+  - Cart (add/update/remove + stock hold)
+  - Auth (register, login, OTP, social, refresh)
+  - Checkout (order creation, stock conversion)
+  - Orders (listing, detail, status updates)
+  - Inventory (stock management)
+  - Shipping zones (CRUD)
+  - Loyalty (card, points, admin adjust with PIN)
+  - Returns (request, approve with PIN, refund)
+  - Audit log (write + read)
+  - Admin dashboard (stats queries)
+  - Roles + settings
+- [ ] BullMQ workers: cart-hold expiry, order processing, notifications
+- [ ] Error handling + Sentry integration
+
+### Phase 4 — Integration (Week 9-10)
+
+**Goal:** Connect frontend to real API, replace mocks.
+
+- [ ] Switch `NEXT_PUBLIC_USE_MOCK=false`
+- [ ] Wire all API calls in frontend
+- [ ] Supabase Auth integration (social login, OTP)
+- [ ] Supabase Storage integration (product images)
+- [ ] Guest-to-user cart merge flow
+- [ ] Real-time stock validation on checkout
+- [ ] Admin PIN verification flow
+- [ ] End-to-end order flow testing
+
+### Phase 5 — Testing & QA (Week 11-12)
+
+**Goal:** Comprehensive testing, edge cases covered.
+
+- [ ] Unit tests (Vitest): services, validators, state machine
+- [ ] Integration tests: API endpoint flows
+- [ ] E2E tests (Playwright): checkout flow, admin operations, edge cases
+- [ ] RTL/i18n verification
+- [ ] Performance testing (Lighthouse, Core Web Vitals)
+- [ ] Security audit (auth, PIN, rate limiting, SQL injection)
+- [ ] Cross-browser testing
+
+### Phase 6 — Deployment & Launch (Week 13-14)
+
+**Goal:** Production deployment, monitoring active.
+
+- [ ] GitHub Actions CI/CD pipelines configured
+- [ ] Deploy Next.js to Vercel (production)
+- [ ] Deploy Express API to Railway or Render
+- [ ] Supabase project promotion (staging → production)
+- [ ] Upstash Redis production instance
+- [ ] Sentry production project + alerts
+- [ ] Domain + SSL setup
+- [ ] Final smoke tests in production
+- [ ] Launch
+
+### Future Phases
+
+- **Whish Money payment integration**
+- **VAT / tax support**
+- **ERP and analytics integrations**
+- **Additional third-party integrations as needed**
+
+---
+
+## 14. Environment Variables
+
+One `.env` at the repo root serves every workspace. Copy `.env.example` to `.env` and fill it in; `.env` is gitignored, `.env.example` is committed and must only hold placeholders.
+
+| Reader | How it loads the file |
+|--------|-----------------------|
+| `apps/api` | Node's `--env-file-if-exists=../../.env` |
+| `packages/db` (Prisma CLI) | `prisma.config.ts` |
+| `apps/web` | `next.config.ts`, which takes only `NEXT_PUBLIC_*` and `SENTRY_AUTH_TOKEN` so API secrets never enter the web app |
+
+Variables already set in the environment win over the file. In production there is no `.env`: set each app's variables in its host's dashboard (Vercel for web, Railway/Render for the API).
+
+```env
+# One env file for the whole repo. Copy to .env (same folder) and fill in.
+# Works as-is for local development; blank values are treated as unset.
+# In production, set these in the host's dashboard instead (Vercel, Railway/Render).
+
+# ───────────── Web (PUBLIC: NEXT_PUBLIC_* values are visible in the browser) ─────────────
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+NEXT_PUBLIC_API_URL=http://localhost:4000
+NEXT_PUBLIC_USE_MOCK=true
+NEXT_PUBLIC_DEFAULT_LOCALE=ar
+# https://xxxx.supabase.co
+NEXT_PUBLIC_SUPABASE_URL=
+# sb_publishable_...
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+NEXT_PUBLIC_SENTRY_DSN=
+# Build-time only (source map upload), not public
+SENTRY_AUTH_TOKEN=
+
+# ───────────── Database (API + Prisma CLI) ─────────────
+# Pooled connection, port 6543, used at runtime:
+#   postgresql://postgres.xxxx:password@<region>.pooler.supabase.com:6543/postgres
+DATABASE_URL=
+# Same but port 5432, used for migrations
+DIRECT_URL=
+
+# ───────────── API (SECRET: never prefix these with NEXT_PUBLIC_) ─────────────
+PORT=4000
+LOG_LEVEL=debug
+# Comma-separated origins
+CORS_ORIGIN=http://localhost:3000
+
+# Same URL as NEXT_PUBLIC_SUPABASE_URL
+SUPABASE_URL=
+SUPABASE_SECRET_KEY=
+
+# local: redis://localhost:6379 (docker compose up -d redis)
+# prod:  rediss://default:xxxx@xxxx.upstash.io:6379
+REDIS_URL=
+
+# At least 32 characters. Generate one with:
+#   node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+JWT_SECRET=
+JWT_EXPIRES_IN=7d
+
+# Twilio (phone OTP)
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_PHONE_NUMBER=
+
+SENTRY_DSN=
+```
+
+---
+
+## 15. Scripts & Commands
+
+### Development
+
+```bash
+# Install all dependencies
+npm install
+
+# Start web + api together (concurrently, prefixed output)
+npm run dev
+
+# Start frontend only
+npm run dev:web
+
+# Start backend only
+npm run dev:api
+
+# Start local Redis (for BullMQ)
+docker compose up -d redis
+```
+
+### Database
+
+```bash
+# Run Prisma migrations
+npm run db:migrate
+
+# Seed database with sample data
+npm run db:seed
+
+# Open Prisma Studio (visual DB browser)
+npm run db:studio
+
+# Generate Prisma client after schema changes (also runs on npm install)
+npm run db:generate
+
+# Apply migrations in production / CI (no prompts, no schema changes)
+npm run db:deploy
+```
+
+Local Postgres without Docker: `npx prisma dev` (run inside `packages/db`) starts a throwaway Prisma Postgres server.
+
+### Testing
+
+```bash
+# Run all unit/integration tests
+npm test
+
+# Run tests in watch mode
+npx vitest
+
+# Run E2E tests
+npm run test:e2e
+
+# Run E2E with UI
+npx playwright test --ui
+```
+
+### Code Quality
+
+```bash
+# Lint all files
+npm run lint
+
+# Format all files
+npm run format
+
+# Type-check every workspace
+npm run typecheck
+
+# Everything CI runs: typecheck + lint + format check + tests
+npm run check
+```
+
+A Husky `pre-commit` hook runs lint-staged (ESLint `--fix` + Prettier on staged files). It activates once the repo is a git repository (`npm install` runs `husky` via the `prepare` script).
+
+### Build & Deploy
+
+```bash
+# Build all packages and apps
+npm run build
+
+# Build frontend only
+npm run build:web
+
+# Build backend only
+npm run build:api
+```
+
+---
+
+## 16. Testing Strategy
+
+| Layer | Tool | Scope |
+|-------|------|-------|
+| Unit | Vitest | Service functions, validators, state machine, utilities |
+| Integration | Vitest | API endpoint request/response cycles |
+| E2E | Playwright | Full user flows in browser |
+
+### Priority Test Areas
+
+1. **Checkout flow** — Cart → address → shipping → payment → order confirmation
+2. **Stock reservation** — Concurrent add-to-cart race conditions
+3. **Cart hold expiry** — Timer-based automatic release
+4. **Order state transitions** — Valid and invalid transitions
+5. **Guest-to-user cart merge** — Deduplication and quantity resolution
+6. **Admin PIN operations** — Loyalty adjustments, return processing
+7. **Auth flows** — Registration, login, social, OTP, token refresh
+8. **RBAC** — Permission-based route access
+9. **i18n/RTL** — Arabic layout, text directionality
+10. **Edge cases** — Empty cart checkout, out-of-stock, expired holds
+
+---
+
+## 17. CI/CD Pipeline
+
+### GitHub Actions Workflow
+
+```yaml
+# .github/workflows/ci.yml
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+
+  test:
+    runs-on: ubuntu-latest
+    needs: lint-and-typecheck
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm test
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx playwright install --with-deps
+      - run: npm run test:e2e
+```
+
+### Deployment Triggers
+
+| Branch | Action |
+|--------|--------|
+| `main` | Deploy to production (Vercel + Railway) |
+| `develop` | Deploy to staging |
+| Pull Request | Run CI only (lint + test) |
+
+---
+
+## Appendix A — Module Pattern (Express)
+
+Every backend module follows the SOLID-inspired pattern:
+
+```
+router → controller → service → validator
+```
+
+| Layer | Responsibility |
+|-------|---------------|
+| **Router** | Route definitions, middleware binding |
+| **Controller** | HTTP concerns — parse request, format response |
+| **Service** | Business logic — pure functions, database calls |
+| **Validator** | Zod schemas for request body/params/query |
+
+---
+
+## Appendix B — Key Design Patterns
+
+| Pattern | Where | Purpose |
+|---------|-------|---------|
+| Atomic SQL update | Inventory reservation | Prevent race conditions |
+| State machine | Order status | Enforce valid transitions |
+| Delayed job (BullMQ) | Cart hold expiry | Automatic stock release |
+| Mock data layer | Frontend dev | Build UI without backend |
+| Singleton | Prisma client, Logger | One instance per process |
+| Factory | Logger (`createLogger`) | Per-service log instances |
+| Middleware chain | Express | Auth → RBAC → Validate → Audit → Handler |
+| Snapshot pattern | OrderItem.product_snapshot | Preserve product state at order time |
+
+---
+
+## Appendix C — API Conventions
+
+| Concern | Convention |
+|---------|-----------|
+| Base path | All routes under `/api` (health check: `GET /api/health`) |
+| Success response | `{ "data": ... }` |
+| Error response | `{ "error": { "code", "message", "details?", "requestId" } }` |
+| Throwing errors | `throw HttpError.notFound()` / `badRequest()` / `conflict()` etc. from `src/lib/http-error.ts` — the global error handler shapes the response |
+| Validation | `validate({ body, params, query })` middleware; parsed values on `req.validated` (Express 5 makes `req.query` read-only) |
+| Request ID | `X-Request-Id` header accepted from upstream or generated; echoed on every response |
+| Rate limits | 300 req / 15 min on `/api`; `authLimiter` (10 req / 15 min) for login, register, OTP |
+| Env loading | Node's `--env-file-if-exists=../../.env` (no dotenv); validated by Zod at startup, process exits on invalid config |
+
+---
+
+## Appendix D — Shared Package Conventions
+
+| Concern | Convention |
+|---------|-----------|
+| JSON field names | camelCase in the API (`nameEn`, `basePrice`); Prisma maps them to the snake_case columns in §6 with `@map` |
+| Money | Integers in the currency's minor unit (USD cents), never floats. `CURRENCIES = ['USD']` for now; each order stores its `currency` so multi-currency can be added later |
+| Dates | ISO-8601 strings over JSON |
+| Enums | `export const ORDER_STATUSES = [...] as const` + `type OrderStatus`; schemas use `z.enum(ORDER_STATUSES)` |
+| Types | Output types `z.infer<>` (what the API returns); input types `z.input<>` (what clients send, before defaults) |
+| Phone numbers | Lebanese mobiles only, normalised to E.164 (`+961…`) by `lebanesePhoneSchema` |
+| Emails | Trimmed and lower-cased before format check (`emailSchema`) |
+| Imports | Extensionless relative imports; all workspaces use `moduleResolution: "Bundler"` |
+
+---
+
+## Changelog
+
+### 1.1.0 — December 16, 2026
+
+| Change | Reason |
+|--------|--------|
+| `zod` `^3.25.0` → `^4.6.6` | Zod < 4.6.6 has a high-severity memory-exhaustion advisory ([GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)); the API validates untrusted input with Zod |
+| `apps/web/src/middleware.ts` → `src/proxy.ts` | Next.js 16 renamed middleware to proxy |
+| Removed `tailwind.config.ts` | Tailwind 4 is configured in CSS via `@theme` in `globals.css` |
+| `.eslintrc.js` → `eslint.config.js` | ESLint 9 uses flat config |
+| Removed `nodemon` | `tsx watch` covers auto-restart |
+| One root `.env` / `.env.example` for all workspaces; `NEXT_PUBLIC_SUPABASE_ANON_KEY` → `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Single place to edit; Supabase's newer key naming |
+| Added `apps/web/src/i18n/` | next-intl 4 routing, request config and navigation helpers |
+| Added `apps/api/src/lib/http-error.ts`, `modules/health/` | Shared error type; health check for Railway/Render |
+| `@abaya/*` packages ship TS source; `apps/api` builds with tsup | No package build step; pino must stay external (its transports run in worker threads) |
+| `packages/logger` gained `logger.ts`, `http.ts`, `redact.ts` | Split the factory, HTTP middleware and redaction rules out of `index.ts` |
+| `vitest` `^3.2.0` → `^5.1.2` | Vitest ≤ 4.1.10 has moderate advisories (GHSA-82fw-gwwq-j7x9, GHSA-qxg6-89mg-rqv8) |
+| All workspaces use `moduleResolution: "Bundler"` with extensionless imports | Turbopack doesn't map `.js` imports to `.ts` sources in workspace packages; the API is bundled by tsup so it no longer needs NodeNext |
+| Added `images` to products (`{ url, altEn, altAr }[]`) | §6 has no image field; product photos live in Supabase Storage |
+| Added `orderNumber` and `subtotal` to orders | Human-facing order reference; subtotal shown separately from shipping |
+| Root `typecheck` script; root `"type": "module"` | Type-check every workspace in one command; config files are ESM |
+| ESLint 9 flat config (`typescript-eslint` type-checked + `eslint-config-next` scoped to `apps/web`), Prettier + Tailwind class sorting, Husky + lint-staged, `.editorconfig`, `.vscode/` | Phase 1 tooling; `no-console` in api/packages (use `@abaya/logger`) |
+| Root `dev` uses `concurrently` | `npm run dev --workspaces` ran apps one after another, so the API never started |
+| Typed next-intl messages (`src/i18n/global.d.ts`) + `resolveLocale()` | Translation keys and locales are type-checked |
+| Order statuses: removed `RETURN_REQUESTED`, `RETURN_APPROVED`, `REFUNDED`; added `RETURNED` | Returns are per item; the order only becomes `RETURNED` when every item is refunded |
+| `Return.quantity`; return lifecycle with `REJECTED` | Partial returns of a line item; returns can be declined |
+| Added `ProductImage` model | Ordered photos, optionally tied to a variant (colour) |
+| Added `Order.currency`; `StoreConfig.loyalty_points_per_lbp` → `loyalty_points_per_usd` | Store prices in USD now; ready for multi-currency later |
+| Postgres tables/columns snake_case (`"Inventory"` → `"inventory"`) | Postgres convention; Prisma maps to camelCase |
+| Prisma 7 setup: `prisma.config.ts`, `prisma-client` generator, `@prisma/adapter-pg` | Prisma 7 requires a config file and driver adapter; URL no longer lives in `schema.prisma` |
+| Added `Order.orderNumber`/`discountTotal`/`shippingZoneId`/`guestEmail`/`cancelReason`, `OrderStatusEvent`, `Payment.currency`, `RoleGroup.isSystem`, `User.preferredLocale`/`isActive`, `ShippingZone.isActive`/`sortOrder`, `Bundle.isActive`, `AuditLog.userAgent`/`requestId` | Needed by the API routes and admin screens in §7 and §10 |
+| `RoleGroup.permissions` is `text[]` instead of JSON | Typed list of permission strings |
+| Address region and shipping-zone regions use `LEBANON_REGIONS` (8 governorates) | An address can't miss every shipping zone through a spelling difference |
+| API env: blank values (`KEY=`) count as unset; `.env.example` uses blanks for unset services | The example can be copied to `.env` as-is (placeholders like `JWT_SECRET=your-jwt-secret` failed validation) |
+| Root `overrides`: `@prisma/config` → `effect@3.22.6` | Prisma 7.10 pins `effect@3.20.0` (high-severity ReDoS, GHSA-7589-6fvf-x4pw). `npm ls` reports it as "invalid"; that's expected for an override of an exact pin. Remove when Prisma updates its pin |
+
+---
+
+> **End of Documentation**
+>
+> This document serves as the single source of truth for the 3abaya e-commerce platform.
+> Update it as the project evolves.

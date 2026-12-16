@@ -1,0 +1,161 @@
+import { z } from 'zod';
+import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES, RETURN_STATUSES } from '../types/enums';
+import {
+  currencySchema,
+  emailSchema,
+  idSchema,
+  lebanesePhoneSchema,
+  moneySchema,
+  paginationQuerySchema,
+  pinSchema,
+  textSchema,
+  timestampSchema,
+} from './common.schema';
+import { addressInputSchema } from './user.schema';
+
+export const orderStatusSchema = z.enum(ORDER_STATUSES);
+export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
+
+/** Address copied onto the order at checkout so later edits don't change history. */
+export const addressSnapshotSchema = addressInputSchema.extend({
+  fullName: z.string(),
+  phone: z.string(),
+});
+
+/** Product state copied onto each order item at checkout (snapshot pattern). */
+export const productSnapshotSchema = z.object({
+  productId: idSchema,
+  slug: z.string(),
+  nameEn: z.string(),
+  nameAr: z.string(),
+  sku: z.string(),
+  size: z.string(),
+  color: z.string(),
+  imageUrl: z.url().nullable(),
+});
+
+export const orderItemSchema = z.object({
+  id: idSchema,
+  variantId: idSchema,
+  quantity: z.int().min(1),
+  unitPrice: moneySchema,
+  lineTotal: moneySchema,
+  productSnapshot: productSnapshotSchema,
+});
+
+export const paymentSchema = z.object({
+  id: idSchema,
+  method: paymentMethodSchema,
+  status: z.enum(PAYMENT_STATUSES),
+  amount: moneySchema,
+  reference: z.string().nullable(),
+});
+
+export const orderSchema = z.object({
+  id: idSchema,
+  /** Short human-facing number, e.g. "AB-10234". */
+  orderNumber: z.string(),
+  status: orderStatusSchema,
+  /** Currency all of this order's amounts are in. */
+  currency: currencySchema,
+  subtotal: moneySchema,
+  shippingFee: moneySchema,
+  total: moneySchema,
+  addressSnapshot: addressSnapshotSchema,
+  notes: z.string().nullable(),
+  items: z.array(orderItemSchema),
+  payments: z.array(paymentSchema),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+});
+
+// ---------- Checkout ----------
+
+const checkoutBase = z.object({
+  shippingZoneId: idSchema,
+  /** Phase 1 is cash on delivery only. */
+  paymentMethod: paymentMethodSchema.extract(['COD']).default('COD'),
+  notes: z.string().trim().max(500).nullable().default(null),
+});
+
+/** POST /api/checkout — use a saved address or enter a new one. */
+export const checkoutSchema = checkoutBase.and(
+  z.union([z.object({ addressId: idSchema }), z.object({ address: addressInputSchema })]),
+);
+
+/** POST /api/checkout/guest — no account, so contact details are required. */
+export const guestCheckoutSchema = checkoutBase.extend({
+  sessionId: z.string().min(1).max(128),
+  contact: z.object({
+    fullName: textSchema(120),
+    phone: lebanesePhoneSchema,
+    email: emailSchema.optional(),
+  }),
+  address: addressInputSchema,
+});
+
+// ---------- Admin ----------
+
+export const orderListQuerySchema = paginationQuerySchema.extend({
+  status: orderStatusSchema.optional(),
+  q: z.string().trim().max(100).optional(),
+});
+
+/** PATCH /api/admin/orders/:id/status. RETURNED is set by the system, never sent here. */
+export const updateOrderStatusSchema = z.object({
+  status: orderStatusSchema.exclude(['RETURNED']),
+  note: z.string().trim().max(500).optional(),
+});
+
+/** POST /api/admin/orders/:id/cancel */
+export const cancelOrderSchema = z.object({
+  reason: textSchema(500),
+});
+
+// ---------- Returns (per order item) ----------
+
+export const returnStatusSchema = z.enum(RETURN_STATUSES);
+
+export const returnSchema = z.object({
+  id: idSchema,
+  orderId: idSchema,
+  orderItemId: idSchema,
+  /** How many units of the order item are being returned. */
+  quantity: z.int().min(1),
+  reason: z.string(),
+  status: returnStatusSchema,
+  refundAmount: moneySchema.nullable(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+});
+
+/**
+ * POST /api/admin/returns — the store records a return when the customer
+ * gets in touch. Starts as REQUESTED; no PIN needed to log it.
+ */
+export const createReturnSchema = z.object({
+  orderId: idSchema,
+  orderItemId: idSchema,
+  quantity: z.int().min(1),
+  reason: textSchema(500),
+});
+
+/**
+ * PATCH /api/admin/returns/:id. Approving or refunding needs the PIN
+ * (returnRequiresPin); refundAmount is required when refunding.
+ */
+export const updateReturnSchema = z
+  .object({
+    status: returnStatusSchema.exclude(['REQUESTED']),
+    refundAmount: moneySchema.optional(),
+    note: z.string().trim().max(500).optional(),
+    pin: pinSchema.optional(),
+  })
+  .refine((r) => r.status === 'REJECTED' || r.pin !== undefined, {
+    message: 'PIN is required to approve or refund a return',
+    path: ['pin'],
+  })
+  .refine((r) => r.status !== 'REFUNDED' || r.refundAmount !== undefined, {
+    message: 'refundAmount is required when refunding',
+    path: ['refundAmount'],
+  });

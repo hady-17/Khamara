@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+
+/* Design tokens — Tailwind v4 is configured here instead of tailwind.config.ts */
+@theme {
+  --font-sans: var(--font-plex-arabic), ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #1a1714;
+  --color-sand: #f5efe6;
+  --color-gold: #b08d57;
+}
+
+html {
+  background: var(--color-sand);
+  color: var(--color-ink);
+}
