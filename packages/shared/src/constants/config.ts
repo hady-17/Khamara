@@ -33,6 +33,9 @@ export const PAGINATION = {
 export const DEFAULT_CART_HOLD_MINUTES = 15;
 export const MAX_CART_ITEM_QUANTITY = 10;
 
+/** Request header that identifies a guest's cart. The value is `sessionId` from the cart response. */
+export const CART_SESSION_HEADER = 'X-Cart-Session';
+
 export const AUTH = {
   passwordMinLength: 8,
   /** Supabase Auth hashes with bcrypt, which reads at most 72 bytes. */

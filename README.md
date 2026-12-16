@@ -11,8 +11,9 @@ The full spec, including API routes, data model and conventions, is in [Khamara-
 | Public API: products, categories, search              | Done            |
 | Sign-in (email and password) and role permissions     | Done            |
 | Admin API: products, categories, photos, stock        | Done            |
+| Cart API, with timed stock holds and guest carts      | Done            |
 | Storefront                                            | In progress     |
-| Cart, checkout, orders, shipping, loyalty             | API not started |
+| Checkout, orders, shipping, loyalty                   | API not started |
 | Password reset, phone codes, Google and Apple sign-in | API not started |
 
 ## Getting started

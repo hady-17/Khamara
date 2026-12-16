@@ -2,6 +2,7 @@ import { prisma } from '@abaya/db';
 import { env } from './config/env';
 import { createApp } from './app';
 import { logger } from './lib/logger';
+import { startCartHoldWorker } from './workers/cart-hold.worker';
 
 const app = createApp();
 
@@ -9,8 +10,11 @@ const server = app.listen(env.PORT, () => {
   logger.info(`API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
 });
 
+const stopCartHoldWorker = startCartHoldWorker();
+
 function shutdown(signal: string) {
   logger.info(`${signal} received, shutting down`);
+  stopCartHoldWorker();
   server.close(() => {
     void prisma.$disconnect().finally(() => process.exit(0));
   });

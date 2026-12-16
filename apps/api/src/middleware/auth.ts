@@ -22,6 +22,19 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
   next();
 };
 
+/**
+ * Sets req.user if a token was sent, and lets guests through. A bad or expired
+ * token is still refused, so the storefront refreshes it instead of quietly
+ * showing a signed-in customer an empty guest cart.
+ */
+export const optionalAuth: RequestHandler = async (req, res, next) => {
+  if (req.get('Authorization') === undefined) {
+    next();
+    return;
+  }
+  await authenticate(req, res, next);
+};
+
 /** The signed-in user, for handlers that run after authenticate. */
 export const currentUser = (req: Request): Profile => {
   if (!req.user) throw HttpError.unauthorized();

@@ -11,7 +11,7 @@ const imageOrder = [
   { sortOrder: 'asc' },
   { id: 'asc' },
 ] satisfies Prisma.ProductImageOrderByWithRelationInput[];
-const stock = { select: { quantity: true, reservedQuantity: true } } as const;
+export const stock = { select: { quantity: true, reservedQuantity: true } } as const;
 
 /** What a product card needs. */
 export const summaryInclude = {
@@ -55,7 +55,7 @@ export const toImage = (image: DetailRow['images'][number]): ProductImage => ({
   variantId: image.variantId,
 });
 
-const toVariant = (variant: DetailRow['variants'][number]): Variant => ({
+export const toVariant = (variant: DetailRow['variants'][number]): Variant => ({
   id: variant.id,
   sku: variant.sku,
   size: variant.size,

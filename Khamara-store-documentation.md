@@ -438,6 +438,7 @@ apps/api/
 │   │   │   ├── cart.router.ts
 │   │   │   ├── cart.controller.ts
 │   │   │   ├── cart.service.ts
+│   │   │   ├── cart.holds.ts         # Reserve / release stock (SQL)
 │   │   │   └── cart.validator.ts
 │   │   ├── order/
 │   │   │   ├── order.router.ts
@@ -488,7 +489,7 @@ apps/api/
 │   │       └── health.router.ts  # GET /api/health
 │   ├── workers/                  # BullMQ workers
 │   │   ├── index.ts              # Worker bootstrap
-│   │   ├── cart-hold.worker.ts   # Release expired cart holds
+│   │   ├── cart-hold.worker.ts   # Releases expired cart holds every minute (timer, no Redis)
 │   │   ├── order.worker.ts       # Order processing jobs
 │   │   └── notification.worker.ts # Email/SMS notifications
 │   └── types/
@@ -660,7 +661,7 @@ Verified against Postgres: 25 concurrent single-unit reservations on a variant w
 |---------|-----------|
 | Naming | Prisma models PascalCase / fields camelCase; Postgres tables and columns snake_case via `@@map` / `@map` (e.g. `Inventory.reservedQuantity` → `inventory.reserved_quantity`) |
 | IDs | UUID everywhere. `User.id` has no default: it is the Supabase Auth user id |
-| Timestamps | `timestamptz` |
+| Timestamps | `timestamptz`. The database time zone must be UTC (Supabase's default): Prisma's driver sends times without a zone |
 | Integrity | CHECK constraints in the init migration: no negative stock/money, positive quantities, `store_config` singleton (`id = 1`), carts must have a user or session, bundle percentage ≤ 100; partial unique index for one default address per user |
 | Order numbers | `orders.order_number` sequence starts at 10001 |
 | Row Level Security | Enabled (no policies) on every table so Supabase's anon/authenticated roles can't reach data through the REST API; the API connects as `postgres`, which bypasses RLS. **New tables in later migrations must enable RLS too.** |
@@ -708,6 +709,16 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `PATCH` | `/api/cart/items/:id` | Update quantity |
 | `DELETE` | `/api/cart/items/:id` | Remove item (releases hold) |
 | `POST` | `/api/cart/merge` | Merge guest cart into user cart |
+
+| Concern | Behaviour |
+|---------|-----------|
+| Whose cart | The customer's if `Authorization` is sent, otherwise the guest cart named by the `X-Cart-Session` header |
+| Guest session | The first add returns a `sessionId`. The storefront keeps it and sends it back as `X-Cart-Session`. If a response has a different one, use the new one |
+| After sign-in | Call `POST /api/cart/merge` with `{ sessionId }`, then forget the session. Safe to repeat |
+| Responses | Every route returns the whole cart. Items that are no longer on sale are gone from it |
+| Ended holds | The item stays, with `holdExpiresAt: null`. It can still sell out: if `variant.availableQuantity < quantity`, show "only N left" or "sold out". Sending `PATCH` with a quantity (even the same one) holds it again |
+| `availableQuantity` | Doesn't include units this item is holding. The most a customer can set is `quantity + availableQuantity` while it's held, or `availableQuantity` once it isn't; never above 10 |
+| Errors | `OUT_OF_STOCK` (with `available`), `CART_LIMIT` (with `max`, `inCart`), both 409 |
 
 ### Auth Routes
 
@@ -875,10 +886,12 @@ Only `DELIVERED` orders accept returns. Transitions live in `constants/return-st
 ### Cart Hold System
 
 1. **Add to Cart** → Atomic stock reservation (`reserved_quantity += qty`)
-2. **BullMQ delayed job** scheduled at `cart_hold_minutes` (admin-configurable via `StoreConfig`)
-3. **On expiry** → Worker releases reservation (`reserved_quantity -= qty`), removes `CartItem`
-4. **On checkout** → Reservation converts to actual stock decrement
+2. The item gets a `hold_expires_at`, `cart_hold_minutes` from now (admin-configurable via `StoreConfig`). Changing its quantity restarts the time
+3. **On expiry** → The reservation is released and `hold_expires_at` becomes null, in one SQL statement. The item stays in the cart; changing it holds the stock again. This happens when the cart is opened, when someone else needs the stock, or within a minute by a job inside the API. No Redis needed
+4. **On checkout** → Items without a hold are reserved first (or reported as sold out), then reservations convert to actual stock decrement
 5. **On item removal** → Immediate release of reservation
+
+`inventory.reserved_quantity` must always equal the sum of the cart items holding that variant (those with `hold_expires_at` set). Only change it through `modules/cart/cart.holds.ts`, in the same transaction as the cart items.
 
 ### Guest-to-User Cart Merge
 
@@ -887,10 +900,10 @@ When a guest logs in or registers:
 1. Find guest cart by `session_id`
 2. Find or create user cart by `user_id`
 3. For each guest cart item:
-   - If variant exists in user cart → take higher quantity
+   - If variant exists in user cart → take higher quantity (or what's already held, if the rest is out of stock)
    - If not → move item to user cart
 4. Delete guest cart
-5. Re-validate all stock holds
+5. Holds carry over and restart; items without one stay without
 
 ---
 
@@ -1085,7 +1098,7 @@ Logs one line per request: method, URL, status code, response time, content leng
   - [x] Products, Categories: admin CRUD
   - [x] Product image upload (Supabase Storage)
   - [ ] Bundles (CRUD + public read)
-  - Cart (add/update/remove + stock hold)
+  - [x] Cart (add/update/remove + stock hold + guest merge)
   - [x] Auth: register, login, refresh, logout, RBAC middleware
   - [ ] Auth: phone OTP, Google/Apple, password reset
   - Checkout (order creation, stock conversion)
@@ -1097,7 +1110,8 @@ Logs one line per request: method, URL, status code, response time, content leng
   - Audit log (write + read)
   - Admin dashboard (stats queries)
   - Roles + settings
-- [ ] BullMQ workers: cart-hold expiry, order processing, notifications
+- [x] Cart-hold expiry job
+- [ ] BullMQ workers: order processing, notifications
 - [ ] Error handling + Sentry integration
 
 ### Phase 4 — Integration (Week 9-10)
@@ -1415,7 +1429,7 @@ router → controller → service → validator
 |---------|-------|---------|
 | Atomic SQL update | Inventory reservation | Prevent race conditions |
 | State machine | Order status | Enforce valid transitions |
-| Delayed job (BullMQ) | Cart hold expiry | Automatic stock release |
+| Expiry time in the database + timer | Cart hold expiry | Automatic stock release |
 | Mock data layer | Frontend dev | Build UI without backend |
 | Singleton | Prisma client, Logger | One instance per process |
 | Factory | Logger (`createLogger`) | Per-service log instances |
@@ -1490,6 +1504,9 @@ router → controller → service → validator
 | Added `Order.orderNumber`/`discountTotal`/`shippingZoneId`/`guestEmail`/`cancelReason`, `OrderStatusEvent`, `Payment.currency`, `RoleGroup.isSystem`, `User.preferredLocale`/`isActive`, `ShippingZone.isActive`/`sortOrder`, `Bundle.isActive`, `AuditLog.userAgent`/`requestId` | Needed by the API routes and admin screens in §7 and §10 |
 | `RoleGroup.permissions` is `text[]` instead of JSON | Typed list of permission strings |
 | Address region and shipping-zone regions use `LEBANON_REGIONS` (8 governorates) | An address can't miss every shipping zone through a spelling difference |
+| Cart holds expire through `hold_expires_at` and a timer in the API instead of BullMQ | The database already knows when each hold ends; no Redis to run, and a missed job can't leave stock held |
+| Items stay in the cart when their hold ends (`hold_expires_at` is nullable) | A returning customer keeps their cart; only the stock is released |
+| Guest carts use an `X-Cart-Session` header, not a cookie | Cookies are blocked in Safari when the store and API are on different domains |
 | Audit entries are written by services, not by middleware | Entry and change share one transaction, and the service knows the old values |
 | Removed `jsonwebtoken`, `JWT_SECRET`, `JWT_EXPIRES_IN`; added `jose` | Supabase issues the tokens; the API only verifies them with its public keys |
 | Maximum password length 128 → 72 | Limit of bcrypt, which Supabase Auth uses |

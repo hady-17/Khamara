@@ -16,9 +16,12 @@ export const updateCartItemSchema = z.object({
   quantity: quantitySchema,
 });
 
-/** POST /api/cart/merge — the guest cart's session id. */
+/** Random id of a guest cart, made by the API. Whoever has it can use the cart. */
+export const cartSessionSchema = z.string().regex(/^[\w-]{43}$/, 'Invalid cart session');
+
+/** POST /api/cart/merge: moves a guest's cart into the signed-in customer's. */
 export const mergeCartSchema = z.object({
-  sessionId: z.string().min(1).max(128),
+  sessionId: cartSessionSchema,
 });
 
 export const cartItemSchema = z.object({
@@ -26,14 +29,21 @@ export const cartItemSchema = z.object({
   quantity: z.int().min(1),
   unitPrice: moneySchema,
   lineTotal: moneySchema,
-  /** When the stock hold lapses and the item is dropped (§9 Cart Hold System). */
-  holdExpiresAt: timestampSchema,
+  /**
+   * When the stock hold ends. null: it has ended, and the item may sell out.
+   * Then variant.availableQuantity < quantity means there isn't enough left.
+   */
+  holdExpiresAt: timestampSchema.nullable(),
+  /** availableQuantity doesn't include units this item is holding itself. */
   variant: variantSchema,
   product: productSummarySchema,
 });
 
 export const cartSchema = z.object({
-  id: idSchema,
+  /** null until something is added. */
+  id: idSchema.nullable(),
+  /** Guests: keep this and send it back as X-Cart-Session. null for signed-in customers. */
+  sessionId: cartSessionSchema.nullable(),
   items: z.array(cartItemSchema),
   itemCount: z.int().nonnegative(),
   subtotal: moneySchema,
