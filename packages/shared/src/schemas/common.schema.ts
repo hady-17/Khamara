@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AUTH, PAGINATION } from '../constants/config';
+import { AUTH, MAX_MONEY, PAGINATION } from '../constants/config';
 import { CURRENCIES, LOCALES } from '../types/enums';
 
 export const idSchema = z.uuid();
@@ -22,14 +22,18 @@ export const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
 export const timestampSchema = z.iso.datetime({ offset: true });
 
 /** Money: non-negative integer in the currency's minor unit (see DEFAULT_CURRENCY). */
-export const moneySchema = z.int().nonnegative();
+export const moneySchema = z.int().nonnegative().max(MAX_MONEY);
 
 /** Required non-empty text, trimmed. */
 export const textSchema = (max = 255) => z.string().trim().min(1).max(max);
 
+/** Free text from a query string. Postgres rejects NUL characters, so they're refused here. */
+export const queryTextSchema = (max = 100) =>
+  textSchema(max).refine((v) => !v.includes('\0'), 'Contains invalid characters');
+
 /** Query-string pagination. Values arrive as strings, so they're coerced. */
 export const paginationQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(PAGINATION.maxPage).default(1),
   pageSize: z.coerce
     .number()
     .int()

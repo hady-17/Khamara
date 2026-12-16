@@ -1,3 +1,4 @@
+import { prisma } from '@abaya/db';
 import { env } from './config/env';
 import { createApp } from './app';
 import { logger } from './lib/logger';
@@ -10,7 +11,9 @@ const server = app.listen(env.PORT, () => {
 
 function shutdown(signal: string) {
   logger.info(`${signal} received, shutting down`);
-  server.close(() => process.exit(0));
+  server.close(() => {
+    void prisma.$disconnect().finally(() => process.exit(0));
+  });
   setTimeout(() => process.exit(1), 10_000).unref(); // force exit if connections hang
 }
 

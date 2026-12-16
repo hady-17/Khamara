@@ -417,11 +417,13 @@ apps/api/
 │   │   │   ├── product.router.ts
 │   │   │   ├── product.controller.ts
 │   │   │   ├── product.service.ts
+│   │   │   ├── product.mapper.ts     # DB rows → API shapes
 │   │   │   └── product.validator.ts
 │   │   ├── category/
 │   │   │   ├── category.router.ts
 │   │   │   ├── category.controller.ts
 │   │   │   ├── category.service.ts
+│   │   │   ├── category.tree.ts      # Tree building, descendants
 │   │   │   └── category.validator.ts
 │   │   ├── cart/
 │   │   │   ├── cart.router.ts
@@ -672,6 +674,19 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `GET` | `/api/bundles` | Active bundles |
 | `GET` | `/api/bundles/:slug` | Bundle detail |
 | `GET` | `/api/shipping-zones` | Available shipping zones |
+
+**Catalog query rules** (schemas in `packages/shared/src/schemas/product.schema.ts`):
+
+| Concern | Behaviour |
+|---------|-----------|
+| Filters | `category`, `size`, `color`, `minPrice`, `maxPrice` (USD cents), `inStock=true`. All variant filters must match the **same** active variant |
+| Category | Includes everything nested under it. Unknown slug: empty list on `/products`, 404 on `/categories/:slug/products` |
+| Price filter | Uses what the customer pays: the variant's `priceOverride`, else `basePrice`. Price sorting uses `basePrice` |
+| Sort | `sort=newest` (default), `price_asc`, `price_desc`, `name` (with `locale=ar\|en`, default `ar`) |
+| Paging | `page`, `pageSize` (default 24, max 100) → `{ data, meta: { page, pageSize, total, totalPages } }` |
+| Images | Lists return the first two per product; the detail returns all |
+| Search | Every word must match names, descriptions, category, colour or SKU; name matches first. Ignores case, short vowels and common Arabic spelling variants (أ/ا, ة/ه, ى/ي). Partial-word matching, not Postgres full-text. `search` can't be used as a product slug |
+| Visibility | Inactive products return 404 and inactive variants are left out |
 
 ### Cart Routes (Guest + Authenticated)
 
@@ -1007,11 +1022,13 @@ Logs one line per request: method, URL, status code, response time, content leng
 
 **Goal:** Complete REST API, database ready, all business logic implemented.
 
-- [ ] Express.js 5 app setup with middleware stack
-- [ ] Prisma schema finalization + first migration
-- [ ] Seed script with sample data
+- [x] Express.js 5 app setup with middleware stack
+- [x] Prisma schema finalization + first migration
+- [x] Seed script with sample data
 - [ ] Implement all API modules:
-  - Products, Categories, Bundles (CRUD + public read)
+  - [x] Products, Categories: public read
+  - [ ] Products, Categories: admin CRUD (after auth + RBAC)
+  - [ ] Bundles (CRUD + public read)
   - Cart (add/update/remove + stock hold)
   - Auth (register, login, OTP, social, refresh)
   - Checkout (order creation, stock conversion)
@@ -1088,7 +1105,7 @@ Variables already set in the environment win over the file. In production there 
 
 ```env
 # One env file for the whole repo. Copy to .env (same folder) and fill in.
-# Works as-is for local development; blank values are treated as unset.
+# The API needs DATABASE_URL to start. Other blank values are treated as unset.
 # In production, set these in the host's dashboard instead (Vercel, Railway/Render).
 
 # ───────────── Web (PUBLIC: NEXT_PUBLIC_* values are visible in the browser) ─────────────
@@ -1412,6 +1429,7 @@ router → controller → service → validator
 | Added `Order.orderNumber`/`discountTotal`/`shippingZoneId`/`guestEmail`/`cancelReason`, `OrderStatusEvent`, `Payment.currency`, `RoleGroup.isSystem`, `User.preferredLocale`/`isActive`, `ShippingZone.isActive`/`sortOrder`, `Bundle.isActive`, `AuditLog.userAgent`/`requestId` | Needed by the API routes and admin screens in §7 and §10 |
 | `RoleGroup.permissions` is `text[]` instead of JSON | Typed list of permission strings |
 | Address region and shipping-zone regions use `LEBANON_REGIONS` (8 governorates) | An address can't miss every shipping zone through a spelling difference |
+| `DATABASE_URL` is required by the API; test values come from `vitest.config.ts` | The catalog endpoints read from the database |
 | API env: blank values (`KEY=`) count as unset; `.env.example` uses blanks for unset services | The example can be copied to `.env` as-is (placeholders like `JWT_SECRET=your-jwt-secret` failed validation) |
 | Root `overrides`: `@prisma/config` → `effect@3.22.6` | Prisma 7.10 pins `effect@3.20.0` (high-severity ReDoS, GHSA-7589-6fvf-x4pw). `npm ls` reports it as "invalid"; that's expected for an override of an exact pin. Remove when Prisma updates its pin |
 

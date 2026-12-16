@@ -20,7 +20,7 @@ packages/
 
 ```bash
 npm install
-cp .env.example .env
+cp .env.example .env         # then set DATABASE_URL (the API needs it to start)
 docker compose up -d redis
 npm run dev
 ```

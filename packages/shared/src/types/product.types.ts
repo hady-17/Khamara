@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type {
   bundleSchema,
+  categoryProductsQuerySchema,
   categorySchema,
   createBundleSchema,
   createCategorySchema,
@@ -27,6 +28,7 @@ export type ProductSummary = z.infer<typeof productSummarySchema>;
 export type ProductDetail = z.infer<typeof productDetailSchema>;
 export type Bundle = z.infer<typeof bundleSchema>;
 export type ProductListQuery = z.infer<typeof productListQuerySchema>;
+export type CategoryProductsQuery = z.infer<typeof categoryProductsQuerySchema>;
 export type ProductSearchQuery = z.infer<typeof productSearchQuerySchema>;
 
 export type CreateCategoryInput = z.input<typeof createCategorySchema>;

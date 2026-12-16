@@ -8,7 +8,9 @@ import { apiLimiter } from './config/rate-limit';
 import { errorHandler, notFound } from './middleware/error-handler';
 import { logger } from './lib/logger';
 import { requestId } from './middleware/request-id';
+import { categoryRouter } from './modules/category/category.router';
 import { healthRouter } from './modules/health/health.router';
+import { productRouter } from './modules/product/product.router';
 
 export function createApp() {
   const app = express();
@@ -26,7 +28,8 @@ export function createApp() {
   const api = Router();
   api.use(apiLimiter);
   api.use('/health', healthRouter);
-  // Feature modules mount here, e.g. api.use('/products', productRouter);
+  api.use('/products', productRouter);
+  api.use('/categories', categoryRouter);
 
   app.use('/api', api);
 

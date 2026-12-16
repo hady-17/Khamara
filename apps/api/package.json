@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@abaya/db": "*",
     "@abaya/logger": "*",
     "@abaya/shared": "*",
     "compression": "^1.8.0",

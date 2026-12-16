@@ -12,9 +12,13 @@ export const DEFAULT_CURRENCY: Currency = 'USD';
 /** Minor units per currency (USD: 2 → amounts are cents). */
 export const CURRENCY_MINOR_UNITS: Readonly<Record<Currency, number>> = { USD: 2 };
 
+/** Largest amount a Postgres integer column can hold ($21,474,836.47). */
+export const MAX_MONEY = 2_147_483_647;
+
 export const PAGINATION = {
   defaultPageSize: 24,
   maxPageSize: 100,
+  maxPage: 10_000,
 } as const;
 
 /** Default stock-hold length; the live value comes from StoreConfig.cart_hold_minutes. */

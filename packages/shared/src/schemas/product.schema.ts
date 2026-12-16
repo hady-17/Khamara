@@ -1,9 +1,12 @@
 import { z } from 'zod';
+import { DEFAULT_LOCALE } from '../constants/config';
 import { DISCOUNT_TYPES, PRODUCT_SORTS } from '../types/enums';
 import {
   idSchema,
+  localeSchema,
   moneySchema,
   paginationQuerySchema,
+  queryTextSchema,
   slugSchema,
   textSchema,
   timestampSchema,
@@ -73,7 +76,7 @@ export const variantSchema = z.object({
   availableQuantity: z.int().nonnegative(),
 });
 
-/** Product in lists/grids. */
+/** Product in lists/grids. Carries the first two images (main + hover); the detail has them all. */
 export const productSummarySchema = z.object({
   id: idSchema,
   slug: slugSchema,
@@ -95,23 +98,31 @@ export const productDetailSchema = productSummarySchema.extend({
   updatedAt: timestampSchema,
 });
 
-/** GET /api/products query. */
+const priceQuerySchema = z.coerce.number().pipe(moneySchema);
+
+/** GET /api/products query. Prices are in minor units (USD cents). */
 export const productListQuerySchema = paginationQuerySchema.extend({
   category: slugSchema.optional(),
-  size: z.string().optional(),
-  color: z.string().optional(),
-  minPrice: z.coerce.number().int().nonnegative().optional(),
-  maxPrice: z.coerce.number().int().nonnegative().optional(),
+  size: queryTextSchema(32).optional(),
+  color: queryTextSchema(32).optional(),
+  minPrice: priceQuerySchema.optional(),
+  maxPrice: priceQuerySchema.optional(),
+  /** true: only products in stock. false or omitted: no stock filter. */
   inStock: z
     .enum(['true', 'false'])
     .transform((v) => v === 'true')
     .optional(),
   sort: z.enum(PRODUCT_SORTS).default('newest'),
+  /** Which name sort=name uses. */
+  locale: localeSchema.default(DEFAULT_LOCALE),
 });
+
+/** GET /api/categories/:slug/products query: the category comes from the path. */
+export const categoryProductsQuerySchema = productListQuerySchema.omit({ category: true });
 
 /** GET /api/products/search query. */
 export const productSearchQuerySchema = paginationQuerySchema.extend({
-  q: z.string().trim().min(1).max(100),
+  q: queryTextSchema(100),
 });
 
 // ---------- Admin product inputs ----------

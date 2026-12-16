@@ -5,7 +5,7 @@ import { z } from 'zod';
  * Environment validation. The process refuses to start on invalid config.
  *
  * Third-party secrets are optional for now (frontend-first build: the API boots
- * without Supabase/Redis/Twilio). Make each one required when its module lands.
+ * without Redis/Twilio). Make each one required when its module lands.
  */
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -16,7 +16,7 @@ const envSchema = z.object({
     .transform((v) => v.split(',').map((o) => o.trim())),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
 
-  DATABASE_URL: z.url().optional(),
+  DATABASE_URL: z.url(),
   SUPABASE_URL: z.url().optional(),
   SUPABASE_SECRET_KEY: z.string().min(1).optional(),
   REDIS_URL: z.url().optional(),
