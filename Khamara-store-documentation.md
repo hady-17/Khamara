@@ -403,6 +403,8 @@ apps/api/
 │   ├── lib/
 │   │   ├── access-token.ts       # Verifies Supabase access tokens (JWKS)
 │   │   ├── supabase.ts           # Server-side Supabase client factory
+│   │   ├── audit.ts              # recordAudit(): audit entry in the same transaction
+│   │   ├── prisma-error.ts       # Duplicate / missing / referenced rows → 409 / 404
 │   │   └── http-error.ts         # HttpError class thrown by routes/services
 │   ├── config/
 │   │   ├── env.ts                # Environment variable validation (Zod)
@@ -413,20 +415,22 @@ apps/api/
 │   │   ├── rbac.ts               # Role-based access control guard
 │   │   ├── validate.ts           # Zod validation middleware
 │   │   ├── error-handler.ts      # Global error handler
-│   │   ├── request-id.ts         # Attach unique request ID
-│   │   └── audit.ts              # Audit log middleware for admin routes
+│   │   └── request-id.ts         # Attach unique request ID
 │   ├── modules/
 │   │   ├── product/
 │   │   │   ├── product.router.ts
 │   │   │   ├── product.controller.ts
 │   │   │   ├── product.service.ts
 │   │   │   ├── product.mapper.ts     # DB rows → API shapes
+│   │   │   ├── product.search.ts     # Text search (raw SQL)
+│   │   │   ├── product.admin.*.ts    # Admin router, controller, service, validator
 │   │   │   └── product.validator.ts
 │   │   ├── category/
 │   │   │   ├── category.router.ts
 │   │   │   ├── category.controller.ts
 │   │   │   ├── category.service.ts
 │   │   │   ├── category.tree.ts      # Tree building, descendants
+│   │   │   ├── category.admin.*.ts   # Admin router, controller, service, validator
 │   │   │   └── category.validator.ts
 │   │   ├── cart/
 │   │   │   ├── cart.router.ts
@@ -760,6 +764,22 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `CRUD` | `/api/admin/users` | Admin user management |
 | `PATCH` | `/api/admin/settings` | Store configuration |
 
+**Admin products and categories** (built; `products:*` and `categories:*` permissions):
+
+| Method | Path | Notes |
+|--------|------|-------|
+| `GET` | `/api/admin/products` | `q`, `category`, `isActive`, `page`, `pageSize`. Includes inactive products |
+| `POST` | `/api/admin/products` | Product with its variants (at least one, each with `initialStock`) and images |
+| `GET` `PATCH` `DELETE` | `/api/admin/products/:id` | Delete is refused while the product is in a bundle |
+| `POST` | `/api/admin/products/:id/variants` | |
+| `PATCH` `DELETE` | `/api/admin/products/:id/variants/:variantId` | The last variant can't be deleted |
+| `POST` | `/api/admin/products/:id/images` | Takes a `url`; file upload isn't built yet |
+| `PATCH` `DELETE` | `/api/admin/products/:id/images/:imageId` | Deleting leaves the file in storage |
+| `GET` `POST` | `/api/admin/categories` | |
+| `PATCH` `DELETE` | `/api/admin/categories/:id` | Can't be moved inside itself; only empty categories can be deleted |
+
+Changes to a product, variant or image return the whole updated product. Stock is changed through `/api/admin/inventory`, not here.
+
 ---
 
 ## 8. Authentication & Authorization
@@ -1050,7 +1070,8 @@ Logs one line per request: method, URL, status code, response time, content leng
 - [x] Seed script with sample data
 - [ ] Implement all API modules:
   - [x] Products, Categories: public read
-  - [ ] Products, Categories: admin CRUD (after auth + RBAC)
+  - [x] Products, Categories: admin CRUD
+  - [ ] Product image upload (Supabase Storage)
   - [ ] Bundles (CRUD + public read)
   - Cart (add/update/remove + stock hold)
   - [x] Auth: register, login, refresh, logout, RBAC middleware
@@ -1383,7 +1404,7 @@ router → controller → service → validator
 | Mock data layer | Frontend dev | Build UI without backend |
 | Singleton | Prisma client, Logger | One instance per process |
 | Factory | Logger (`createLogger`) | Per-service log instances |
-| Middleware chain | Express | Auth → RBAC → Validate → Audit → Handler |
+| Middleware chain | Express | Auth → RBAC → Validate → Handler (services write the audit entry) |
 | Snapshot pattern | OrderItem.product_snapshot | Preserve product state at order time |
 
 ---
@@ -1396,6 +1417,9 @@ router → controller → service → validator
 | Success response | `{ "data": ... }` |
 | Error response | `{ "error": { "code", "message", "details?", "requestId" } }` |
 | Throwing errors | `throw HttpError.notFound()` / `badRequest()` / `conflict()` etc. from `src/lib/http-error.ts` — the global error handler shapes the response |
+| PATCH bodies | Build the schema with `patchOf(createSchema)`, never `.partial()`: Zod keeps defaults, so fields left out would be reset |
+| Duplicates | A unique value already in use → 409 with `details.fields`. Register new constraints in `lib/prisma-error.ts` |
+| Audit | Every admin change calls `recordAudit(tx, actor, …)` inside its transaction, with only the changed fields in `before`/`after` |
 | Validation | `validate({ body, params, query })` middleware; parsed values on `req.validated` (Express 5 makes `req.query` read-only) |
 | Request ID | `X-Request-Id` header accepted from upstream or generated; echoed on every response |
 | Rate limits | 300 req / 15 min on `/api`; `authLimiter` (10 req / 15 min) for register and OTP; `loginLimiter` allows 10 failed logins / 15 min. All per IP |
@@ -1451,6 +1475,7 @@ router → controller → service → validator
 | Added `Order.orderNumber`/`discountTotal`/`shippingZoneId`/`guestEmail`/`cancelReason`, `OrderStatusEvent`, `Payment.currency`, `RoleGroup.isSystem`, `User.preferredLocale`/`isActive`, `ShippingZone.isActive`/`sortOrder`, `Bundle.isActive`, `AuditLog.userAgent`/`requestId` | Needed by the API routes and admin screens in §7 and §10 |
 | `RoleGroup.permissions` is `text[]` instead of JSON | Typed list of permission strings |
 | Address region and shipping-zone regions use `LEBANON_REGIONS` (8 governorates) | An address can't miss every shipping zone through a spelling difference |
+| Audit entries are written by services, not by middleware | Entry and change share one transaction, and the service knows the old values |
 | Removed `jsonwebtoken`, `JWT_SECRET`, `JWT_EXPIRES_IN`; added `jose` | Supabase issues the tokens; the API only verifies them with its public keys |
 | Maximum password length 128 → 72 | Limit of bcrypt, which Supabase Auth uses |
 | `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are required by the API; test values come from `vitest.config.ts` | The catalog reads from the database and auth uses Supabase |

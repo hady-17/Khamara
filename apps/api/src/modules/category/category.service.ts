@@ -1,6 +1,15 @@
-import { prisma } from '@abaya/db';
+import { type Prisma, prisma } from '@abaya/db';
 import type { Category, CategoryNode } from '@abaya/shared';
 import { buildCategoryTree, collectCategoryIds } from './category.tree';
+
+export const categorySelect = {
+  id: true,
+  slug: true,
+  nameEn: true,
+  nameAr: true,
+  parentId: true,
+  sortOrder: true,
+} satisfies Prisma.CategorySelect;
 
 export async function getCategoryTree(): Promise<CategoryNode[]> {
   return buildCategoryTree(await findAll());
@@ -19,5 +28,5 @@ export async function getCategoryIdsWithin(slug: string): Promise<string[] | nul
 const findAll = (): Promise<Category[]> =>
   prisma.category.findMany({
     orderBy: [{ sortOrder: 'asc' }, { nameEn: 'asc' }],
-    select: { id: true, slug: true, nameEn: true, nameAr: true, parentId: true, sortOrder: true },
+    select: categorySelect,
   });

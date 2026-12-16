@@ -1,0 +1,85 @@
+import type {
+  AdminProductSummary,
+  ApiSuccess,
+  Paginated,
+  ProductDetail,
+  adminProductListQuerySchema,
+  createProductSchema,
+  createVariantSchema,
+  idParamsSchema,
+  productImageInputSchema,
+  updateProductImageSchema,
+  updateProductSchema,
+  updateVariantSchema,
+} from '@abaya/shared';
+import type { RequestHandler, Response } from 'express';
+import { actorFrom } from '../../lib/audit';
+import { validated } from '../../middleware/validate';
+import * as service from './product.admin.service';
+import type { imageParamsSchema, variantParamsSchema } from './product.admin.validator';
+
+// Every change answers with the whole product, so the admin screen can just replace its copy.
+const send = (res: Response, data: ProductDetail, status = 200) => {
+  res.status(status).json({ data } satisfies ApiSuccess<ProductDetail>);
+};
+
+export const list: RequestHandler = async (req, res) => {
+  const query = validated<typeof adminProductListQuerySchema>(req, 'query');
+  res.json((await service.listProducts(query)) satisfies Paginated<AdminProductSummary>);
+};
+
+export const get: RequestHandler = async (req, res) => {
+  const { id } = validated<typeof idParamsSchema>(req, 'params');
+  send(res, await service.getProduct(id));
+};
+
+export const create: RequestHandler = async (req, res) => {
+  const body = validated<typeof createProductSchema>(req, 'body');
+  send(res, await service.createProduct(body, actorFrom(req)), 201);
+};
+
+export const update: RequestHandler = async (req, res) => {
+  const { id } = validated<typeof idParamsSchema>(req, 'params');
+  const body = validated<typeof updateProductSchema>(req, 'body');
+  send(res, await service.updateProduct(id, body, actorFrom(req)));
+};
+
+export const remove: RequestHandler = async (req, res) => {
+  const { id } = validated<typeof idParamsSchema>(req, 'params');
+  await service.deleteProduct(id, actorFrom(req));
+  res.status(204).end();
+};
+
+export const addVariant: RequestHandler = async (req, res) => {
+  const { id } = validated<typeof idParamsSchema>(req, 'params');
+  const body = validated<typeof createVariantSchema>(req, 'body');
+  send(res, await service.addVariant(id, body, actorFrom(req)), 201);
+};
+
+export const updateVariant: RequestHandler = async (req, res) => {
+  const { id, variantId } = validated<typeof variantParamsSchema>(req, 'params');
+  const body = validated<typeof updateVariantSchema>(req, 'body');
+  send(res, await service.updateVariant(id, variantId, body, actorFrom(req)));
+};
+
+export const removeVariant: RequestHandler = async (req, res) => {
+  const { id, variantId } = validated<typeof variantParamsSchema>(req, 'params');
+  send(res, await service.deleteVariant(id, variantId, actorFrom(req)));
+};
+
+export const addImage: RequestHandler = async (req, res) => {
+  const { id } = validated<typeof idParamsSchema>(req, 'params');
+  const body = validated<typeof productImageInputSchema>(req, 'body');
+  send(res, await service.addImage(id, body, actorFrom(req)), 201);
+};
+
+export const updateImage: RequestHandler = async (req, res) => {
+  const { id, imageId } = validated<typeof imageParamsSchema>(req, 'params');
+  const body = validated<typeof updateProductImageSchema>(req, 'body');
+  send(res, await service.updateImage(id, imageId, body, actorFrom(req)));
+};
+
+export const removeImage: RequestHandler = async (req, res) => {
+  const { id, imageId } = validated<typeof imageParamsSchema>(req, 'params');
+  send(res, await service.deleteImage(id, imageId, actorFrom(req)));
+};

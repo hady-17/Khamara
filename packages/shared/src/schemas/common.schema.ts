@@ -27,6 +27,27 @@ export const moneySchema = z.int().nonnegative().max(MAX_MONEY);
 /** Required non-empty text, trimmed. */
 export const textSchema = (max = 255) => z.string().trim().min(1).max(max);
 
+type PatchShape<S extends z.ZodRawShape> = {
+  [K in keyof S]: z.ZodOptional<S[K] extends z.ZodDefault<infer Inner> ? Inner : S[K]>;
+};
+
+/**
+ * Schema for a PATCH body: every field optional, and at least one required.
+ * Use this instead of .partial(), which keeps defaults, so leaving a field out
+ * would reset it (e.g. renaming a hidden product would make it visible).
+ */
+export const patchOf = <S extends z.ZodRawShape>(schema: z.ZodObject<S>) => {
+  const shape = Object.fromEntries(
+    Object.entries(schema.shape).map(([key, field]) => [
+      key,
+      z.optional(field instanceof z.ZodDefault ? field.unwrap() : field),
+    ]),
+  ) as unknown as PatchShape<S>;
+  return z
+    .object(shape)
+    .refine((body) => Object.values(body).some((v) => v !== undefined), 'Nothing to update');
+};
+
 /** Free text from a query string. Postgres rejects NUL characters, so they're refused here. */
 export const queryTextSchema = (max = 100) =>
   textSchema(max).refine((v) => !v.includes('\0'), 'Contains invalid characters');

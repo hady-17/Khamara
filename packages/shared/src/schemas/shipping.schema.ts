@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { LEBANON_REGIONS } from '../types/enums';
-import { idSchema, moneySchema, textSchema } from './common.schema';
+import { idSchema, moneySchema, patchOf, textSchema } from './common.schema';
 
 export const shippingZoneSchema = z.object({
   id: idSchema,
@@ -20,4 +20,4 @@ export const createShippingZoneSchema = z.object({
   fee: moneySchema,
   estDays: z.int().min(0).max(60),
 });
-export const updateShippingZoneSchema = createShippingZoneSchema.partial();
+export const updateShippingZoneSchema = patchOf(createShippingZoneSchema);

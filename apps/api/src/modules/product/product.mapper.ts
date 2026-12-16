@@ -1,5 +1,11 @@
 import type { Prisma } from '@abaya/db';
-import type { ProductDetail, ProductImage, ProductSummary, Variant } from '@abaya/shared';
+import type {
+  AdminProductSummary,
+  ProductDetail,
+  ProductImage,
+  ProductSummary,
+  Variant,
+} from '@abaya/shared';
 
 const imageOrder = [
   { sortOrder: 'asc' },
@@ -10,7 +16,7 @@ const stock = { select: { quantity: true, reservedQuantity: true } } as const;
 /** What a product card needs. */
 export const summaryInclude = {
   images: { orderBy: imageOrder, take: 2 },
-  variants: { where: { isActive: true }, select: { inventory: stock } },
+  variants: { where: { isActive: true }, select: { isActive: true, inventory: stock } },
 } satisfies Prisma.ProductInclude;
 
 /** What the product page needs. Variants keep the order they were added in. */
@@ -23,6 +29,15 @@ export const detailInclude = {
   },
 } satisfies Prisma.ProductInclude;
 
+/** The admin product page also shows inactive variants. */
+export const adminDetailInclude = {
+  images: detailInclude.images,
+  variants: {
+    orderBy: detailInclude.variants.orderBy,
+    include: detailInclude.variants.include,
+  },
+} satisfies Prisma.ProductInclude;
+
 type SummaryRow = Prisma.ProductGetPayload<{ include: typeof summaryInclude }>;
 type DetailRow = Prisma.ProductGetPayload<{ include: typeof detailInclude }>;
 type StockRow = { quantity: number; reservedQuantity: number };
@@ -31,7 +46,7 @@ type StockRow = { quantity: number; reservedQuantity: number };
 export const availableQuantity = (inventory: StockRow[]): number =>
   inventory.reduce((sum, row) => sum + Math.max(0, row.quantity - row.reservedQuantity), 0);
 
-const toImage = (image: DetailRow['images'][number]): ProductImage => ({
+export const toImage = (image: DetailRow['images'][number]): ProductImage => ({
   id: image.id,
   url: image.url,
   altEn: image.altEn,
@@ -58,7 +73,13 @@ export const toProductSummary = (product: SummaryRow): ProductSummary => ({
   basePrice: product.basePrice,
   categoryId: product.categoryId,
   images: product.images.map(toImage),
-  inStock: product.variants.some((v) => availableQuantity(v.inventory) > 0),
+  inStock: product.variants.some((v) => v.isActive && availableQuantity(v.inventory) > 0),
+});
+
+export const toAdminProductSummary = (product: SummaryRow): AdminProductSummary => ({
+  ...toProductSummary(product),
+  isActive: product.isActive,
+  updatedAt: product.updatedAt.toISOString(),
 });
 
 export const toProductDetail = (product: DetailRow): ProductDetail => ({

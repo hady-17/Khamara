@@ -6,6 +6,7 @@ import {
   localeSchema,
   moneySchema,
   paginationQuerySchema,
+  patchOf,
   queryTextSchema,
   slugSchema,
   textSchema,
@@ -38,7 +39,7 @@ export const createCategorySchema = z.object({
   parentId: idSchema.nullable().default(null),
   sortOrder: z.int().default(0),
 });
-export const updateCategorySchema = createCategorySchema.partial();
+export const updateCategorySchema = patchOf(createCategorySchema);
 
 // ---------- Product & Variant ----------
 
@@ -54,7 +55,7 @@ export const productImageSchema = z.object({
 
 /** Image added from the admin (after uploading the file to Supabase Storage). */
 export const productImageInputSchema = z.object({
-  url: z.url(),
+  url: z.url({ protocol: /^https?$/ }).max(2048),
   altEn: z.string().trim().max(200).nullable().default(null),
   altAr: z.string().trim().max(200).nullable().default(null),
   sortOrder: z.int().min(0).default(0),
@@ -62,7 +63,7 @@ export const productImageInputSchema = z.object({
   variantId: idSchema.nullable().default(null),
 });
 
-export const updateProductImageSchema = productImageInputSchema.omit({ url: true }).partial();
+export const updateProductImageSchema = patchOf(productImageInputSchema.omit({ url: true }));
 
 export const variantSchema = z.object({
   id: idSchema,
@@ -125,7 +126,23 @@ export const productSearchQuerySchema = paginationQuerySchema.extend({
   q: queryTextSchema(100),
 });
 
-// ---------- Admin product inputs ----------
+// ---------- Admin products ----------
+
+/** Product in the admin list. Includes inactive products. */
+export const adminProductSummarySchema = productSummarySchema.extend({
+  isActive: z.boolean(),
+  updatedAt: timestampSchema,
+});
+
+/** GET /api/admin/products query. */
+export const adminProductListQuerySchema = paginationQuerySchema.extend({
+  q: queryTextSchema(100).optional(),
+  category: slugSchema.optional(),
+  isActive: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+});
 
 export const createVariantSchema = z.object({
   sku: textSchema(64),
@@ -137,7 +154,8 @@ export const createVariantSchema = z.object({
 });
 
 export const createProductSchema = z.object({
-  slug: slugSchema,
+  // GET /api/products/search is a route of its own.
+  slug: slugSchema.refine((slug) => slug !== 'search', 'This slug is reserved'),
   nameEn: textSchema(200),
   nameAr: textSchema(200),
   descriptionEn: z.string().trim().max(5000).default(''),
@@ -153,11 +171,11 @@ export const createProductSchema = z.object({
 });
 
 /** Variants and images are managed through their own endpoints once the product exists. */
-export const updateProductSchema = createProductSchema
-  .omit({ variants: true, images: true })
-  .partial();
+export const updateProductSchema = patchOf(
+  createProductSchema.omit({ variants: true, images: true }),
+);
 
-export const updateVariantSchema = createVariantSchema.omit({ initialStock: true }).partial();
+export const updateVariantSchema = patchOf(createVariantSchema.omit({ initialStock: true }));
 
 // ---------- Bundle ----------
 

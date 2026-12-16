@@ -8,6 +8,7 @@ import { apiLimiter } from './config/rate-limit';
 import { errorHandler, notFound } from './middleware/error-handler';
 import { logger } from './lib/logger';
 import { requestId } from './middleware/request-id';
+import { adminRouter } from './modules/admin/admin.router';
 import { authRouter } from './modules/auth/auth.router';
 import { categoryRouter } from './modules/category/category.router';
 import { healthRouter } from './modules/health/health.router';
@@ -34,6 +35,7 @@ export function createApp() {
   api.use('/account', userRouter);
   api.use('/products', productRouter);
   api.use('/categories', categoryRouter);
+  api.use('/admin', adminRouter);
 
   app.use('/api', api);
 

@@ -1,5 +1,7 @@
 import type { z } from 'zod';
 import type {
+  adminProductListQuerySchema,
+  adminProductSummarySchema,
   bundleSchema,
   categoryProductsQuerySchema,
   categorySchema,
@@ -26,6 +28,8 @@ export type ProductImage = z.infer<typeof productImageSchema>;
 export type Variant = z.infer<typeof variantSchema>;
 export type ProductSummary = z.infer<typeof productSummarySchema>;
 export type ProductDetail = z.infer<typeof productDetailSchema>;
+export type AdminProductSummary = z.infer<typeof adminProductSummarySchema>;
+export type AdminProductListQuery = z.infer<typeof adminProductListQuerySchema>;
 export type Bundle = z.infer<typeof bundleSchema>;
 export type ProductListQuery = z.infer<typeof productListQuerySchema>;
 export type CategoryProductsQuery = z.infer<typeof categoryProductsQuerySchema>;

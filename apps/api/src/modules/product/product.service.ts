@@ -1,4 +1,4 @@
-import { Prisma, prisma } from '@abaya/db';
+import { type Prisma, prisma } from '@abaya/db';
 import {
   paginationMeta,
   type Paginated,
@@ -10,6 +10,7 @@ import {
 import { HttpError } from '../../lib/http-error';
 import { getCategoryIdsWithin } from '../category/category.service';
 import { detailInclude, summaryInclude, toProductDetail, toProductSummary } from './product.mapper';
+import { searchActiveProducts } from './product.search';
 
 /** Active products, optionally filtered. A category includes everything nested under it. */
 export async function listProducts(query: ProductListQuery): Promise<Paginated<ProductSummary>> {
@@ -41,63 +42,24 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail> {
   return toProductDetail(product);
 }
 
-/**
- * Every word must appear in the product's names, descriptions, category or an
- * active variant's colour/SKU. Name matches come first.
- *
- * This scans the active products, which is fine for a catalogue of a few
- * thousand. Past that, add a pg_trgm index.
- */
+/** Name matches come first, then the newest. */
 export async function searchProducts({
   q,
   page,
   pageSize,
 }: ProductSearchQuery): Promise<Paginated<ProductSummary>> {
-  const patterns = q
-    .split(/\s+/)
-    .slice(0, 10)
-    .map((word) => `%${escapeLike(word)}%`);
-  const matchesAll = (text: Prisma.Sql) =>
-    Prisma.join(
-      patterns.map(
-        (p) => Prisma.sql`${normalized(text)} LIKE ${normalized(Prisma.sql`${p}::text`)}`,
-      ),
-      ' AND ',
-    );
-
-  const matches = Prisma.sql`
-    SELECT p.id, p.created_at, concat_ws(' ', p.name_en, p.name_ar) AS names
-    FROM products p
-    JOIN categories c ON c.id = p.category_id
-    LEFT JOIN LATERAL (
-      SELECT string_agg(concat_ws(' ', v.color, v.sku), ' ') AS text
-      FROM variants v
-      WHERE v.product_id = p.id AND v.is_active
-    ) v ON true
-    WHERE p.is_active AND ${matchesAll(
-      Prisma.sql`concat_ws(' ', p.name_en, p.name_ar, p.description_en, p.description_ar, c.name_en, c.name_ar, v.text)`,
-    )}`;
-
-  const [rows, [count]] = await Promise.all([
-    prisma.$queryRaw<{ id: string }[]>`
-      SELECT m.id FROM (${matches}) m
-      ORDER BY (${matchesAll(Prisma.sql`m.names`)}) DESC, m.created_at DESC, m.id
-      LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
-    prisma.$queryRaw<{ total: number }[]>`SELECT count(*)::int AS total FROM (${matches}) m`,
-  ]);
-
+  const { ids, total } = await searchActiveProducts(q, (page - 1) * pageSize, pageSize);
   const products = await prisma.product.findMany({
-    where: { id: { in: rows.map((r) => r.id) } },
+    where: { id: { in: ids } },
     include: summaryInclude,
   });
   const byId = new Map(products.map((p) => [p.id, p]));
-
   return {
-    data: rows.flatMap(({ id }) => {
+    data: ids.flatMap((id) => {
       const product = byId.get(id);
       return product ? [toProductSummary(product)] : [];
     }),
-    meta: paginationMeta(page, pageSize, count?.total ?? 0),
+    meta: paginationMeta(page, pageSize, total),
   };
 }
 
@@ -137,12 +99,3 @@ function orderBy({ sort, locale }: ProductListQuery): Prisma.ProductOrderByWithR
       return [{ createdAt: 'desc' }, tieBreak];
   }
 }
-
-const escapeLike = (text: string) => text.replace(/[\\%_]/g, '\\$&');
-
-/**
- * Lower-cases and evens out Arabic spelling, so عبايه finds عباية and احمر finds أحمر.
- * Characters past the end of the second list (short vowels, tatweel) are dropped.
- */
-const normalized = (text: Prisma.Sql) =>
-  Prisma.sql`translate(lower(${text}), ${'أإآىةًٌٍَُِّْـ'}, ${'ااايه'})`;

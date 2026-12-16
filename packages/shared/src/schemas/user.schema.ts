@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { LEBANON_REGIONS } from '../types/enums';
-import { idSchema, lebanesePhoneSchema, localeSchema, textSchema } from './common.schema';
+import { idSchema, lebanesePhoneSchema, localeSchema, patchOf, textSchema } from './common.schema';
 
 export const addressSchema = z.object({
   id: idSchema,
@@ -25,7 +25,7 @@ export const addressInputSchema = z.object({
 export const createAddressSchema = addressInputSchema.extend({
   isDefault: z.boolean().default(false),
 });
-export const updateAddressSchema = createAddressSchema.partial();
+export const updateAddressSchema = patchOf(createAddressSchema);
 
 export const profileSchema = z.object({
   id: idSchema,
