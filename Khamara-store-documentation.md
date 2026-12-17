@@ -732,12 +732,42 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `POST` | `/api/auth/refresh` | Refresh access token |
 | `POST` | `/api/auth/logout` | Logout / revoke session |
 
-### Checkout Routes (Authenticated)
+### Shipping Zone Routes (Public)
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/api/checkout` | Create order from cart |
-| `POST` | `/api/checkout/guest` | Guest checkout (requires extra info) |
+| `GET` | `/api/shipping-zones` | Active zones with regions, fees and estDays. Sorted by `sortOrder` then `nameEn`. Regions filtered to `LEBANON_REGIONS` |
+
+### Checkout Routes
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `POST` | `/api/checkout` | Required | Create order from cart (authenticated customer) |
+| `POST` | `/api/checkout/guest` | None | Guest checkout (contact details required in body) |
+
+**Rate limit:** 20 requests per 15 minutes per IP (`checkoutLimiter`).
+
+#### Checkout behaviour
+
+1. Find and lock the cart (by `userId` for customers, `sessionId` for guests). If empty or already ordered → 409 `CART_EMPTY`.
+2. Load items ordered by `variantId` (deadlock-safe). Off-sale items → 409 `ITEM_UNAVAILABLE` with `variantIds`.
+3. Validate the shipping zone is active and covers the address region → 400 `NO_DELIVERY`.
+4. Build product and address snapshots. `imageUrl` is the variant's own image, else the product cover.
+5. If `expectedTotal` is provided and doesn't match `subtotal + shippingFee` → 409 `TOTAL_CHANGED` with `{subtotal, shippingFee, total}`.
+6. Take stock for each item. Held items (even past expiry, until actually freed) decrement both `quantity` and `reserved_quantity`. Unheld items decrement `quantity` only where `quantity - reserved_quantity ≥ units`.
+7. If stock is short, end expired holds on the short variants and retry once → 409 `OUT_OF_STOCK` with `items[{variantId, available}]`.
+8. Create the order with items, a COD payment for the total, and a `PENDING` event. Delete the cart.
+9. The whole operation runs in one Prisma `$transaction` (15 s timeout). A second click waits on the lock and finds no cart.
+
+**Customer checkout** (`POST /checkout`): phone from `contact.phone ?? user.phone` (else 400 `PHONE_REQUIRED`). Address from `addressId` (must belong to the user) or inline `address`. Name from `contact.fullName ?? user.fullName`.
+
+**Guest checkout** (`POST /checkout/guest`): `contact.fullName` and `contact.phone` are required. `contact.email` is optional and stored as `guestEmail`. `sessionId` identifies the guest cart.
+
+**Payment:** phase 1 is COD only (`paymentMethod` defaults to `'COD'`). The body schema rejects any other method.
+
+**Order number:** auto-incrementing integer starting at 10001 (plain number, e.g. `"10234"`).
+
+**`expectedTotal`:** optional field in both schemas. Shipping included. Prevents surprise charges when prices or the cart change between page load and submit.
 
 ### Customer Account Routes (Authenticated)
 
@@ -1101,10 +1131,10 @@ Logs one line per request: method, URL, status code, response time, content leng
   - [x] Cart (add/update/remove + stock hold + guest merge)
   - [x] Auth: register, login, refresh, logout, RBAC middleware
   - [ ] Auth: phone OTP, Google/Apple, password reset
-  - Checkout (order creation, stock conversion)
+  - [x] Checkout (order creation, stock conversion, COD)
   - Orders (listing, detail, status updates)
   - [x] Inventory (stock management)
-  - Shipping zones (CRUD)
+  - [x] Shipping zones (public read)
   - Loyalty (card, points, admin adjust with PIN)
   - Returns (request, approve with PIN, refund)
   - Audit log (write + read)
@@ -1451,7 +1481,7 @@ router → controller → service → validator
 | Audit | Every admin change calls `recordAudit(tx, actor, …)` inside its transaction, with only the changed fields in `before`/`after` |
 | Validation | `validate({ body, params, query })` middleware; parsed values on `req.validated` (Express 5 makes `req.query` read-only) |
 | Request ID | `X-Request-Id` header accepted from upstream or generated; echoed on every response |
-| Rate limits | 300 req / 15 min on `/api`; `authLimiter` (10 req / 15 min) for register and OTP; `loginLimiter` allows 10 failed logins / 15 min. All per IP |
+| Rate limits | 300 req / 15 min on `/api`; `authLimiter` (10 req / 15 min) for register and OTP; `loginLimiter` allows 10 failed logins / 15 min; `checkoutLimiter` (20 req / 15 min). All per IP |
 | Env loading | Node's `--env-file-if-exists=../../.env` (no dotenv); validated by Zod at startup, process exits on invalid config |
 
 ---
@@ -1513,6 +1543,12 @@ router → controller → service → validator
 | `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are required by the API; test values come from `vitest.config.ts` | The catalog reads from the database and auth uses Supabase |
 | API env: blank values (`KEY=`) count as unset; `.env.example` uses blanks for unset services | The example can be copied to `.env` as-is (placeholders like `JWT_SECRET=your-jwt-secret` failed validation) |
 | Root `overrides`: `@prisma/config` → `effect@3.22.6` | Prisma 7.10 pins `effect@3.20.0` (high-severity ReDoS, GHSA-7589-6fvf-x4pw). `npm ls` reports it as "invalid"; that's expected for an override of an exact pin. Remove when Prisma updates its pin |
+| Added `checkoutLimiter` (20 req / 15 min) | Checkout is expensive (transaction + stock lock); tighter than the global limiter |
+| `checkoutSchema` gained optional `expectedTotal` and `contact` fields | Let the client detect price changes before submit; override profile phone/name without editing the profile |
+| `guestCheckoutSchema` requires `contact.fullName` and `contact.phone` | Guests have no profile to fall back on |
+| `Order.orderNumber` is a plain integer (e.g. `10234`), not prefixed | Simpler for phone/WhatsApp communication |
+| Added `takeStock(tx, variantId, units, isHeld)` to `cart.holds.ts` | Atomic stock decrement at checkout; respects held vs. unheld distinction |
+| Shipping zones: public `GET /api/shipping-zones` | The checkout form needs zones and fees before submitting |
 
 ---
 

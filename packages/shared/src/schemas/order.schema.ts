@@ -36,7 +36,8 @@ export const productSnapshotSchema = z.object({
 
 export const orderItemSchema = z.object({
   id: idSchema,
-  variantId: idSchema,
+  /** null once the variant has been deleted. productSnapshot keeps what was bought. */
+  variantId: idSchema.nullable(),
   quantity: z.int().min(1),
   unitPrice: moneySchema,
   lineTotal: moneySchema,
@@ -53,7 +54,7 @@ export const paymentSchema = z.object({
 
 export const orderSchema = z.object({
   id: idSchema,
-  /** Short human-facing number, e.g. "AB-10234". */
+  /** Short human-facing number, e.g. "10234". */
   orderNumber: z.string(),
   status: orderStatusSchema,
   /** Currency all of this order's amounts are in. */
@@ -76,15 +77,26 @@ const checkoutBase = z.object({
   /** Phase 1 is cash on delivery only. */
   paymentMethod: paymentMethodSchema.extract(['COD']).default('COD'),
   notes: z.string().trim().max(500).nullable().default(null),
+  /**
+   * The total the customer was shown, shipping included. If a price, fee or the
+   * cart has changed since, the order is refused instead of charging another amount.
+   */
+  expectedTotal: moneySchema.optional(),
 });
 
 /** POST /api/checkout — use a saved address or enter a new one. */
-export const checkoutSchema = checkoutBase.and(
-  z.union([z.object({ addressId: idSchema }), z.object({ address: addressInputSchema })]),
-);
+export const checkoutSchema = checkoutBase
+  .extend({
+    /** Who receives the order. Anything left out comes from the profile. */
+    contact: z
+      .object({ fullName: textSchema(120).optional(), phone: lebanesePhoneSchema.optional() })
+      .optional(),
+  })
+  .and(z.union([z.object({ addressId: idSchema }), z.object({ address: addressInputSchema })]));
 
 /** POST /api/checkout/guest — no account, so contact details are required. */
 export const guestCheckoutSchema = checkoutBase.extend({
+  /** The guest cart being ordered (Cart.sessionId). */
   sessionId: z.string().min(1).max(128),
   contact: z.object({
     fullName: textSchema(120),

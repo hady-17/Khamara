@@ -1,15 +1,17 @@
-import type {
-  ApiError,
-  ApiSuccess,
-  CategoryNode,
-  GuestCheckoutInput,
-  Order,
-  Paginated,
-  ProductDetail,
-  ProductListQuery,
-  ProductSearchQuery,
-  ProductSummary,
-  ShippingZone,
+import {
+  CART_SESSION_HEADER,
+  type ApiError,
+  type ApiSuccess,
+  type Cart,
+  type CategoryNode,
+  type GuestCheckoutInput,
+  type Order,
+  type Paginated,
+  type ProductDetail,
+  type ProductListQuery,
+  type ProductSearchQuery,
+  type ProductSummary,
+  type ShippingZone,
 } from '@abaya/shared';
 
 /** NEXT_PUBLIC_USE_MOCK=true serves everything from src/mocks instead of the API. */
@@ -53,7 +55,7 @@ export async function request<T>(
 /** Catalogue pages can be up to a minute old. Stock is checked again when an order is placed. */
 const CATALOG = { next: { revalidate: 60 } };
 
-const toQuery = (query: object) =>
+export const toQuery = (query: object) =>
   new URLSearchParams(
     Object.entries(query).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)]])),
   ).toString();
@@ -96,6 +98,30 @@ export async function getShippingZones(): Promise<ShippingZone[]> {
 export type OrderLine = { variantId: string; quantity: number };
 
 /**
+ * Pushes each cart line to the server one by one and returns the session ID of
+ * the resulting server cart. Used by guest checkout to get a valid sessionId.
+ * Always creates a fresh cart (no session sent for the first item).
+ */
+export async function syncGuestCart(lines: OrderLine[]): Promise<string> {
+  if (!lines.length) throw new Error('Cart is empty');
+  let sessionId: string | null = null;
+  for (const line of lines) {
+    const headers: Record<string, string> = {};
+    if (sessionId) headers[CART_SESSION_HEADER] = sessionId;
+    const cart = (
+      await request<ApiSuccess<Cart>>('/cart/items', {
+        method: 'POST',
+        body: JSON.stringify({ variantId: line.variantId, quantity: line.quantity }),
+        headers,
+      })
+    ).data;
+    sessionId = cart.sessionId;
+  }
+  if (!sessionId) throw new Error('Server did not return a cart session');
+  return sessionId;
+}
+
+/**
  * Places a guest order. The API reads the items from the server-side cart. The
  * mock has no server, so it gets the browser's cart lines instead.
  */
@@ -103,7 +129,7 @@ export async function placeGuestOrder(
   input: GuestCheckoutInput,
   lines: OrderLine[],
 ): Promise<Order> {
-  if (USE_MOCK) return (await mocks()).createOrder(input, lines);
+  if (USE_MOCK) return (await import('../mocks/orders')).placeGuestOrder(input, lines);
   const body = JSON.stringify(input);
   return (await request<ApiSuccess<Order>>('/checkout/guest', { method: 'POST', body })).data;
 }

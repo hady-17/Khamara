@@ -161,10 +161,10 @@ const itemNotFound = () => HttpError.notFound('This item is no longer in the car
 const newSessionId = () => randomBytes(32).toString('base64url');
 const newCartExpiry = () => new Date(Date.now() + CART_LIFETIME_MS);
 
-async function findCart(owner: CartOwner) {
-  if ('userId' in owner) return prisma.cart.findUnique({ where: { userId: owner.userId } });
+export async function findCart(owner: CartOwner, db: Tx = prisma) {
+  if ('userId' in owner) return db.cart.findUnique({ where: { userId: owner.userId } });
   if (!owner.sessionId) return null;
-  return prisma.cart.findUnique({ where: { sessionId: owner.sessionId } });
+  return db.cart.findUnique({ where: { sessionId: owner.sessionId } });
 }
 
 async function requireItem(owner: CartOwner, itemId: string) {
@@ -198,7 +198,7 @@ async function openCart(tx: Tx, owner: CartOwner, knownId: string | undefined): 
  * Makes changes to the same cart wait for each other, and keeps the expiry job
  * away from its items until this transaction ends. False if the cart is gone.
  */
-async function lockCart(tx: Tx, id: string): Promise<boolean> {
+export async function lockCart(tx: Tx, id: string): Promise<boolean> {
   const { count } = await tx.cart.updateMany({
     where: { id },
     data: { expiresAt: newCartExpiry() },

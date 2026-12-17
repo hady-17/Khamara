@@ -16,5 +16,8 @@ export const apiLimiter = rateLimit({ ...common, limit: 300 });
 /** Stricter limit for register and OTP endpoints. */
 export const authLimiter = rateLimit({ ...common, limit: 10 });
 
+/** Enough for real customers behind a shared IP, few enough to stop a flood of fake orders. */
+export const checkoutLimiter = rateLimit({ ...common, limit: 20 });
+
 /** Counts failed logins only: mobile customers often share one IP address. */
 export const loginLimiter = rateLimit({ ...common, limit: 10, skipSuccessfulRequests: true });

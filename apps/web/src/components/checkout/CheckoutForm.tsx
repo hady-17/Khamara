@@ -18,10 +18,10 @@ import { useFormErrors } from '@/hooks/useFormErrors';
 import { useLoad } from '@/hooks/useLoad';
 import { Link } from '@/i18n/navigation';
 import { getAddresses, placeOrder, updateProfile } from '@/lib/account';
-import { placeGuestOrder } from '@/lib/api';
+import { placeGuestOrder, syncGuestCart, USE_MOCK } from '@/lib/api';
 import { fieldText } from '@/lib/forms';
-import { cx, newId } from '@/lib/utils';
-import { useCartStore } from '@/stores/cartStore';
+import { cx } from '@/lib/utils';
+import { subtotalOf, useCartStore } from '@/stores/cartStore';
 import { AddressFields } from './AddressFields';
 import { OrderConfirmation } from './OrderConfirmation';
 import { OrderSummary } from './OrderSummary';
@@ -59,7 +59,7 @@ function CheckoutFields({
   const t = useTranslations('Checkout');
   const lines = useCartStore((s) => s.lines);
   const clearCart = useCartStore((s) => s.clear);
-  const { check, field, hasErrors } = useFormErrors();
+  const { check, clearOnInput, field, hasErrors } = useFormErrors();
   const [status, setStatus] = useState<'idle' | 'sending' | 'failed'>('idle');
 
   // The saved address the fields start from; undefined for a blank one.
@@ -80,7 +80,8 @@ function CheckoutFields({
     const input = check(
       guestCheckoutSchema,
       {
-        sessionId: newId(),
+        // A placeholder; replaced with the real server session ID before submit.
+        sessionId: 'placeholder',
         shippingZoneId: zone?.id,
         contact: {
           fullName: text('fullName'),
@@ -106,16 +107,19 @@ function CheckoutFields({
     try {
       const items = lines.map((l) => ({ variantId: l.variant.id, quantity: l.quantity }));
       const { contact, address, shippingZoneId, notes } = input;
+      const expectedTotal = zone ? subtotalOf(lines) + zone.fee : undefined;
       let order: Order;
       if (user) {
-        // An account order takes the name and phone from the profile, so save changes first.
+        // Update the profile only when the user changed their name or phone.
         const { fullName, phone } = contact;
         if (fullName !== user.fullName || phone !== user.phone) {
           await updateProfile({ fullName, phone });
         }
-        order = await placeOrder({ address, shippingZoneId, notes }, items);
+        order = await placeOrder({ address, shippingZoneId, notes, contact, expectedTotal }, items);
       } else {
-        order = await placeGuestOrder(input, items);
+        // Sync the browser cart to the server and get back a real session ID.
+        const sessionId = USE_MOCK ? input.sessionId : await syncGuestCart(items);
+        order = await placeGuestOrder({ ...input, sessionId, expectedTotal }, items);
       }
       onPlaced(order);
       clearCart();
@@ -149,6 +153,7 @@ function CheckoutFields({
       <form
         onSubmit={(event) => void submit(event)}
         noValidate
+        onInput={clearOnInput}
         className="mt-8 grid items-start gap-x-16 gap-y-10 lg:grid-cols-[1fr_24rem]"
       >
         <div className="space-y-10">
@@ -237,7 +242,7 @@ function CheckoutFields({
           </section>
         </div>
 
-        <aside className="drop-shadow-[0_14px_16px_rgb(59_38_24/0.22)] lg:sticky lg:top-28">
+        <aside className="drop-shadow-[0_26px_22px_rgb(59_38_24/0.16)] lg:sticky lg:top-28">
           <div className="bg-kraft px-6 pt-6 torn-edge sm:px-7">
             <OrderSummary lines={lines} zone={zone} />
             <p role="alert" className="mt-4 min-h-6 font-medium text-burgundy">

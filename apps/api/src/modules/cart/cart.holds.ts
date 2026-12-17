@@ -29,6 +29,26 @@ export async function release(
     WHERE variant_id = ${variantId}::uuid AND warehouse = 'main'`;
 }
 
+/** Takes ordered units off the shelf: from the cart's own hold, or from free stock if it has none. */
+export async function takeStock(
+  tx: Prisma.TransactionClient,
+  variantId: string,
+  units: number,
+  isHeld: boolean,
+): Promise<boolean> {
+  const updated = isHeld
+    ? await tx.$executeRaw`
+        UPDATE inventory SET quantity = quantity - ${units},
+          reserved_quantity = reserved_quantity - ${units}, updated_at = now()
+        WHERE variant_id = ${variantId}::uuid AND warehouse = 'main'
+          AND reserved_quantity >= ${units} AND quantity >= ${units}`
+    : await tx.$executeRaw`
+        UPDATE inventory SET quantity = quantity - ${units}, updated_at = now()
+        WHERE variant_id = ${variantId}::uuid AND warehouse = 'main'
+          AND quantity - reserved_quantity >= ${units}`;
+  return updated > 0;
+}
+
 const END_HOLDS = Prisma.sql`UPDATE cart_items SET hold_expires_at = NULL, updated_at = now()`;
 
 /** Brings a cart up to date: ends holds that ran out, removes items that went off sale. */

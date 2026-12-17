@@ -12,8 +12,10 @@ import { adminRouter } from './modules/admin/admin.router';
 import { authRouter } from './modules/auth/auth.router';
 import { cartRouter } from './modules/cart/cart.router';
 import { categoryRouter } from './modules/category/category.router';
+import { checkoutRouter } from './modules/checkout/checkout.router';
 import { healthRouter } from './modules/health/health.router';
 import { productRouter } from './modules/product/product.router';
+import { shippingRouter } from './modules/shipping/shipping.router';
 import { userRouter } from './modules/user/user.router';
 
 export function createApp() {
@@ -37,6 +39,8 @@ export function createApp() {
   api.use('/products', productRouter);
   api.use('/categories', categoryRouter);
   api.use('/cart', cartRouter);
+  api.use('/shipping-zones', shippingRouter);
+  api.use('/checkout', checkoutRouter);
   api.use('/admin', adminRouter);
 
   app.use('/api', api);

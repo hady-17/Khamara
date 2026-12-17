@@ -7,7 +7,7 @@ import type {
   Variant,
 } from '@abaya/shared';
 
-const imageOrder = [
+export const imageOrder = [
   { sortOrder: 'asc' },
   { id: 'asc' },
 ] satisfies Prisma.ProductImageOrderByWithRelationInput[];
