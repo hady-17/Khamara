@@ -1,10 +1,13 @@
 import type { z } from 'zod';
 import type {
   addressSnapshotSchema,
+  adminOrderSchema,
   cancelOrderSchema,
   checkoutSchema,
   createReturnSchema,
+  dashboardSchema,
   guestCheckoutSchema,
+  orderEventSchema,
   orderItemSchema,
   orderListQuerySchema,
   orderSchema,
@@ -31,6 +34,9 @@ export type Payment = z.infer<typeof paymentSchema>;
 export type AddressSnapshot = z.infer<typeof addressSnapshotSchema>;
 export type ProductSnapshot = z.infer<typeof productSnapshotSchema>;
 export type OrderListQuery = z.infer<typeof orderListQuerySchema>;
+export type AdminOrder = z.infer<typeof adminOrderSchema>;
+export type OrderEvent = z.infer<typeof orderEventSchema>;
+export type Dashboard = z.infer<typeof dashboardSchema>;
 
 export type CheckoutInput = z.input<typeof checkoutSchema>;
 export type GuestCheckoutInput = z.input<typeof guestCheckoutSchema>;

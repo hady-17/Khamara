@@ -70,6 +70,33 @@ export const orderSchema = z.object({
   updatedAt: timestampSchema,
 });
 
+/** One step in the order status history. */
+export const orderEventSchema = z.object({
+  id: idSchema,
+  toStatus: orderStatusSchema,
+  note: z.string().nullable(),
+  createdAt: timestampSchema,
+});
+
+/** Full order with admin-only fields (email, cancelReason, events). */
+export const adminOrderSchema = orderSchema.extend({
+  /** User email, guest email, or null if the guest didn't leave one. */
+  email: z.string().nullable(),
+  cancelReason: z.string().nullable(),
+  /** Oldest first. */
+  events: z.array(orderEventSchema),
+});
+
+export const dashboardSchema = z.object({
+  /** The last 30 days, oldest first. Each entry covers one day. CANCELLED/RETURNED excluded. */
+  days: z.array(z.object({ date: z.string(), sales: moneySchema, orders: z.int().min(0) })),
+  /** Total sales in the 30 days before the current window. */
+  previousSales: moneySchema,
+  statusCounts: z.record(orderStatusSchema, z.int().min(0)),
+  /** Ten most recent orders. */
+  recentOrders: z.array(orderSchema),
+});
+
 // ---------- Checkout ----------
 
 const checkoutBase = z.object({

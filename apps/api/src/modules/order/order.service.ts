@@ -1,0 +1,235 @@
+import { type Prisma, prisma } from '@abaya/db';
+import {
+  ORDER_STATUSES,
+  paginationMeta,
+  type AdminOrder,
+  type Dashboard,
+  type Order,
+  type OrderListQuery,
+  type OrderStatus,
+  type Paginated,
+  type cancelOrderSchema,
+  type updateOrderStatusSchema,
+} from '@abaya/shared';
+import type { z } from 'zod';
+import { recordAudit, type Actor } from '../../lib/audit';
+import { HttpError } from '../../lib/http-error';
+import { adminOrderInclude, orderInclude, toAdminOrder, toOrder } from './order.mapper';
+
+// ---------- Customer ----------
+
+export async function listMyOrders(
+  userId: string,
+  { page, pageSize }: { page: number; pageSize: number },
+): Promise<Paginated<Order>> {
+  const [orders, total] = await Promise.all([
+    prisma.order.findMany({
+      where: { userId },
+      include: orderInclude,
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.order.count({ where: { userId } }),
+  ]);
+  return { data: orders.map(toOrder), meta: paginationMeta(page, pageSize, total) };
+}
+
+export async function getMyOrder(userId: string, id: string): Promise<Order> {
+  const order = await prisma.order.findFirst({ where: { id, userId }, include: orderInclude });
+  if (!order) throw HttpError.notFound();
+  return toOrder(order);
+}
+
+// ---------- Admin ----------
+
+export async function listOrders({
+  page,
+  pageSize,
+  status,
+  q,
+}: OrderListQuery): Promise<Paginated<Order>> {
+  const where: Prisma.OrderWhereInput = {
+    ...(status && { status }),
+    ...(q && {
+      OR: [
+        { orderNumber: { equals: parseInt(q, 10) || undefined } },
+        { guestEmail: { contains: q, mode: 'insensitive' } },
+        {
+          addressSnapshot: {
+            path: ['fullName'],
+            string_contains: q,
+            // Postgres JSON string_contains is case-sensitive; fullName search is best-effort.
+          },
+        },
+        { user: { email: { contains: q, mode: 'insensitive' } } },
+      ],
+    }),
+  };
+  const [orders, total] = await Promise.all([
+    prisma.order.findMany({
+      where,
+      include: orderInclude,
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.order.count({ where }),
+  ]);
+  return { data: orders.map(toOrder), meta: paginationMeta(page, pageSize, total) };
+}
+
+export async function getAdminOrder(id: string): Promise<AdminOrder> {
+  const order = await prisma.order.findUnique({ where: { id }, include: adminOrderInclude });
+  if (!order) throw HttpError.notFound();
+  return toAdminOrder(order);
+}
+
+export async function updateOrderStatus(
+  id: string,
+  { status, note }: z.infer<typeof updateOrderStatusSchema>,
+  actor: Actor,
+): Promise<AdminOrder> {
+  const order = await prisma.order.findUnique({ where: { id } });
+  if (!order) throw HttpError.notFound();
+  if (order.status === status)
+    throw new HttpError(409, 'NO_CHANGE', 'The order is already in that status');
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = await tx.order.update({
+      where: { id },
+      data: {
+        status,
+        events: {
+          create: {
+            fromStatus: order.status,
+            toStatus: status,
+            note: note ?? null,
+            actorId: actor.adminId,
+          },
+        },
+      },
+      include: adminOrderInclude,
+    });
+    await recordAudit(tx, actor, {
+      action: 'order.status',
+      entity: 'order',
+      entityId: id,
+      before: { status: order.status },
+      after: { status },
+    });
+    return result;
+  });
+  return toAdminOrder(updated);
+}
+
+/** Cancels the order and restores each item's stock. */
+export async function cancelOrder(
+  id: string,
+  { reason }: z.infer<typeof cancelOrderSchema>,
+  actor: Actor,
+): Promise<AdminOrder> {
+  const order = await prisma.order.findUnique({
+    where: { id },
+    include: { items: true },
+  });
+  if (!order) throw HttpError.notFound();
+  if (order.status === 'CANCELLED' || order.status === 'RETURNED') {
+    throw new HttpError(
+      409,
+      'ORDER_NOT_CANCELLABLE',
+      `Order is already ${order.status.toLowerCase()}`,
+    );
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    for (const item of order.items) {
+      if (item.variantId) {
+        await tx.inventory.updateMany({
+          where: { variantId: item.variantId },
+          data: { quantity: { increment: item.quantity } },
+        });
+      }
+    }
+    const result = await tx.order.update({
+      where: { id },
+      data: {
+        status: 'CANCELLED',
+        cancelReason: reason,
+        events: {
+          create: {
+            fromStatus: order.status,
+            toStatus: 'CANCELLED',
+            note: reason,
+            actorId: actor.adminId,
+          },
+        },
+      },
+      include: adminOrderInclude,
+    });
+    await recordAudit(tx, actor, {
+      action: 'order.cancel',
+      entity: 'order',
+      entityId: id,
+      before: { status: order.status },
+      after: { status: 'CANCELLED', cancelReason: reason },
+    });
+    return result;
+  });
+  return toAdminOrder(updated);
+}
+
+// ---------- Dashboard ----------
+
+export async function getDashboard(): Promise<Dashboard> {
+  const now = new Date();
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
+
+  const excluded: OrderStatus[] = ['CANCELLED', 'RETURNED'];
+
+  const [daySales, prevSales, rawCounts, recent] = await Promise.all([
+    prisma.$queryRaw<{ date: string; sales: bigint; orders: bigint }[]>`
+      SELECT
+        to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS date,
+        SUM(total)::bigint AS sales,
+        COUNT(*)::bigint AS orders
+      FROM orders
+      WHERE status <> ALL(${excluded}::"OrderStatus"[])
+        AND created_at >= ${thirtyDaysAgo}
+      GROUP BY date
+      ORDER BY date`,
+
+    prisma.$queryRaw<{ total: bigint }[]>`
+      SELECT COALESCE(SUM(total), 0)::bigint AS total
+      FROM orders
+      WHERE status <> ALL(${excluded}::"OrderStatus"[])
+        AND created_at >= ${sixtyDaysAgo}
+        AND created_at < ${thirtyDaysAgo}`,
+
+    prisma.order.groupBy({ by: ['status'], _count: { id: true } }),
+
+    prisma.order.findMany({
+      include: orderInclude,
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    }),
+  ]);
+
+  const statusCounts = Object.fromEntries(ORDER_STATUSES.map((s) => [s, 0])) as Record<
+    OrderStatus,
+    number
+  >;
+  for (const row of rawCounts) statusCounts[row.status] = row._count.id;
+
+  return {
+    days: daySales.map((r) => ({
+      date: r.date,
+      sales: Number(r.sales),
+      orders: Number(r.orders),
+    })),
+    previousSales: Number(prevSales[0]?.total ?? 0),
+    statusCounts,
+    recentOrders: recent.map(toOrder),
+  };
+}
