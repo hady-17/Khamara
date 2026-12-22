@@ -198,3 +198,6 @@ export const updateReturnSchema = z
     message: 'refundAmount is required when refunding',
     path: ['refundAmount'],
   });
+
+/** GET /api/admin/returns */
+export const returnListQuerySchema = z.object({ orderId: idSchema });

@@ -801,8 +801,9 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `GET` | `/api/admin/customers` | Customer list (`?q=` matches name, email, phone; up to 200). Customers are accounts without a role |
 | `GET` | `/api/admin/customers/:id` | Customer detail |
 | `POST` | `/api/admin/loyalty/:userId/adjust` | Add or remove points by hand. Needs `loyalty:write` and the admin's PIN. The balance can't go below zero (`NOT_ENOUGH_POINTS`); a wrong PIN is `INVALID_PIN` (403) |
-| `POST` | `/api/admin/returns` | Process return (requires PIN) |
-| `PATCH` | `/api/admin/returns/:id` | Update return status |
+| `GET` | `/api/admin/returns?orderId=` | Returns of one order (`returns:read`) |
+| `POST` | `/api/admin/returns` | Log a return for one order item (`returns:write`, no PIN). Only `DELIVERED` orders; `RETURN_TOO_MANY` if it exceeds what's left to return (rejected returns don't count) |
+| `PATCH` | `/api/admin/returns/:id` | Move a return along (`returns:write`). `APPROVED` and `REFUNDED` need the PIN; `REFUNDED` needs `refundAmount` (at most unit price × quantity), puts the units back in stock, and moves the order to `RETURNED` when every item is back |
 | `GET` | `/api/admin/audit-log` | Audit trail |
 | `CRUD` | `/api/admin/roles` | Role group management |
 | `CRUD` | `/api/admin/users` | Admin user management |
@@ -1504,6 +1505,14 @@ router → controller → service → validator
 ---
 
 ## Changelog
+
+### Returns API — December 22, 2026
+
+| Change | Reason |
+|--------|--------|
+| Added `modules/returns/` (list, log, approve/reject/refund) | Per-item returns with PIN-protected approval and refund |
+| Logging a return locks the order item row; a status change only applies if the return is still in the status it was read in | Two returns logged at once can't exceed what was bought, and a double-clicked refund restocks once |
+| A refund doesn't take back loyalty points earned on that order | Not decided yet; points are only added on delivery |
 
 ### Loyalty API — December 22, 2026
 
