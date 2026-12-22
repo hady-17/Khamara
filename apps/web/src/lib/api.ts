@@ -32,6 +32,11 @@ export class ApiRequestError extends Error {
   }
 }
 
+/** Problems with the PIN itself (wrong, locked out, not set), which the PIN dialog shows. */
+export const isPinError = (error: unknown): error is ApiRequestError =>
+  error instanceof ApiRequestError &&
+  ['INVALID_PIN', 'PIN_LOCKED', 'PIN_NOT_SET'].includes(error.code);
+
 export async function request<T>(
   path: string,
   init?: RequestInit & { headers?: Record<string, string> },

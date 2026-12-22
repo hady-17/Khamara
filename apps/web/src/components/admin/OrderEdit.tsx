@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
 import { deleteOrderItem, updateOrderItemQty, type AdminOrder } from '@/lib/admin';
-import { ApiRequestError } from '@/lib/api';
+import { ApiRequestError, isPinError } from '@/lib/api';
 import { localName } from '@/lib/formatters';
 import { colorLabel, sizeLabel } from '@/lib/variants';
 import { PinDialog } from './PinDialog';
@@ -38,8 +38,8 @@ export function OrderEdit({ order, onChange }: Props) {
       }
       setPending(null);
     } catch (err) {
-      const isWrongPin = err instanceof ApiRequestError && err.status === 401;
-      if (isWrongPin) throw err; // let PinDialog show "wrong PIN"
+      if (isPinError(err)) throw err; // the PIN dialog shows it
+      setPending(null);
       setError(err instanceof ApiRequestError ? err.message : t('closed'));
     }
   }

@@ -1,7 +1,11 @@
 import type {
-  LebanonRegion,
+  AdminOrder,
+  CustomerDetail,
+  CustomerSummary,
+  Dashboard,
+  ManualOrderInput,
+  OrderEvent,
   LoyaltyCard,
-  Profile,
   AdminProductListQuery,
   AdminProductSummary,
   AdjustPointsInput,
@@ -17,7 +21,6 @@ import type {
   InventoryListQuery,
   Order,
   OrderListQuery,
-  OrderStatus,
   Paginated,
   ProductDetail,
   Return,
@@ -28,6 +31,7 @@ import type {
   UpdateReturnInput,
   UpdateVariantInput,
 } from '@abaya/shared';
+export type { CustomerDetail, CustomerSummary, ManualOrderInput };
 import { authed } from './account';
 import { toQuery, USE_MOCK } from './api';
 
@@ -38,32 +42,8 @@ const send = (method: 'POST' | 'PATCH', body: unknown) => ({ method, body: JSON.
 const data = async <T>(reply: Promise<ApiSuccess<T>>) => (await reply).data;
 
 // ---------- Overview and orders ----------
-// The API doesn't have these routes yet. The types here are what the screens need
-// from them, and should move to @abaya/shared when the routes are written.
 
-export type Dashboard = {
-  /** The last 30 days, oldest first, today included. Cancelled and returned orders don't count. */
-  days: { date: string; sales: number; orders: number }[];
-  /** Sales in the 30 days before those. */
-  previousSales: number;
-  statusCounts: Record<OrderStatus, number>;
-  recentOrders: Order[];
-};
-
-export type OrderEvent = {
-  id: string;
-  toStatus: OrderStatus;
-  note: string | null;
-  createdAt: string;
-};
-
-export type AdminOrder = Order & {
-  /** Null for a guest who didn't leave one. */
-  email: string | null;
-  cancelReason: string | null;
-  /** Oldest first. */
-  events: OrderEvent[];
-};
+export type { AdminOrder, Dashboard, OrderEvent };
 
 export async function getDashboard(): Promise<Dashboard> {
   if (USE_MOCK) return (await mocks()).getDashboard();
@@ -246,37 +226,12 @@ export async function updateReturn(id: string, input: UpdateReturnInput): Promis
 
 // ---------- Manual order creation ----------
 
-export type ManualOrderInput = {
-  customerId?: string;
-  guest?: { fullName: string; phone: string; email?: string };
-  address: { region: LebanonRegion; city: string; line1: string };
-  shippingZoneId: string;
-  items: { variantId: string; quantity: number }[];
-  notes?: string;
-};
-
 export async function adminCreateOrder(input: ManualOrderInput): Promise<AdminOrder> {
   if (USE_MOCK) return (await mocks()).adminCreateOrder(input);
   return data(authed('/admin/orders', send('POST', input)));
 }
 
 // ---------- Customers ----------
-
-export type CustomerSummary = {
-  id: string;
-  fullName: string;
-  email: string;
-  phone: string | null;
-  orderCount: number;
-  totalSpent: number;
-  pointsBalance: number;
-};
-
-export type CustomerDetail = {
-  profile: Profile;
-  orders: Order[];
-  loyalty: LoyaltyCard;
-};
 
 export async function listCustomers(q?: string): Promise<CustomerSummary[]> {
   if (USE_MOCK) return (await mocks()).listCustomerSummaries(q);

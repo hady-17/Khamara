@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Field';
 import { useLoad } from '@/hooks/useLoad';
 import { createReturn, listReturns, updateReturn, type AdminOrder } from '@/lib/admin';
-import { ApiRequestError } from '@/lib/api';
+import { ApiRequestError, isPinError } from '@/lib/api';
 import { localName } from '@/lib/formatters';
 import { fieldText } from '@/lib/forms';
 import { PinDialog } from './PinDialog';
@@ -81,7 +81,8 @@ function ReturnRow({
       setPinFor(null);
       onUpdate();
     } catch (err) {
-      if (err instanceof ApiRequestError && err.status === 401) throw err; // let PinDialog handle
+      if (isPinError(err)) throw err; // the PIN dialog shows it
+      setPinFor(null);
       setError(err instanceof ApiRequestError ? err.message : 'Error');
     }
   }

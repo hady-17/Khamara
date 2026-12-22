@@ -63,7 +63,7 @@ import { adjustCustomerPoints, getCustomerDetail, listCustomerSummaries } from '
 
 /** PIN used in every mock that requires one. The UI shows it as a hint. */
 const MOCK_PIN = '1234';
-const wrongPin = () => new ApiRequestError(401, 'UNAUTHORIZED', 'Wrong PIN');
+const wrongPin = () => new ApiRequestError(403, 'INVALID_PIN', 'Wrong PIN');
 
 const KEY = 'khamara-mock-catalog';
 type Catalog = {

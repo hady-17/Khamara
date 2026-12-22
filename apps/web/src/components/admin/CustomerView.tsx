@@ -9,7 +9,7 @@ import { Input, Textarea } from '@/components/ui/Field';
 import { useCan } from '@/hooks/useAuth';
 import { useLoad } from '@/hooks/useLoad';
 import { adjustLoyaltyPoints, getCustomer, type CustomerDetail } from '@/lib/admin';
-import { ApiRequestError } from '@/lib/api';
+import { isPinError } from '@/lib/api';
 import { formatDateTime } from '@/lib/formatters';
 import { fieldText } from '@/lib/forms';
 import { Link } from '@/i18n/navigation';
@@ -193,7 +193,8 @@ function AdjustPointsForm({ userId, onDone }: { userId: string; onDone: () => vo
       setPendingInput(null);
       onDone();
     } catch (err) {
-      if (err instanceof ApiRequestError && err.status === 401) throw err;
+      if (isPinError(err)) throw err;
+      setShowPin(false);
       setError(t('adjustFailed'));
     }
   }

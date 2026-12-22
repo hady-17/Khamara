@@ -5,7 +5,7 @@ import { pinSchema } from '@abaya/shared';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
-import { USE_MOCK } from '@/lib/api';
+import { isPinError, USE_MOCK } from '@/lib/api';
 
 type Props = {
   title: string;
@@ -32,8 +32,8 @@ export function PinDialog({ title, description, onConfirm, onClose }: Props) {
     setWorking(true);
     try {
       await onConfirm(result.data);
-    } catch {
-      setError(t('wrong'));
+    } catch (err) {
+      setError(isPinError(err) && err.code !== 'INVALID_PIN' ? err.message : t('wrong'));
       setWorking(false);
     }
   }
