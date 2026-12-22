@@ -27,3 +27,8 @@ export const adjustPointsSchema = z.object({
   note: textSchema(500),
   pin: pinSchema,
 });
+
+// ---------- Admin: customers ----------
+
+export const customerListQuerySchema = z.object({ q: z.string().trim().max(100).optional() });
+export const userIdParamsSchema = z.object({ userId: idSchema });

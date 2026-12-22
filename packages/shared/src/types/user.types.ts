@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { customerDetailSchema, customerSummarySchema } from '../schemas/customer.schema';
 import type {
   authSessionSchema,
   loginSchema,
@@ -31,3 +32,6 @@ export type LoginInput = z.input<typeof loginSchema>;
 export type OtpSendInput = z.input<typeof otpSendSchema>;
 export type OtpVerifyInput = z.input<typeof otpVerifySchema>;
 export type RefreshInput = z.input<typeof refreshSchema>;
+
+export type CustomerSummary = z.infer<typeof customerSummarySchema>;
+export type CustomerDetail = z.infer<typeof customerDetailSchema>;

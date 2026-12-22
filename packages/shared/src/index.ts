@@ -15,6 +15,7 @@ export * from './schemas/auth.schema';
 export * from './schemas/shipping.schema';
 export * from './schemas/order.schema';
 export * from './schemas/loyalty.schema';
+export * from './schemas/customer.schema';
 
 // Types
 export * from './types/api.types';

@@ -90,7 +90,7 @@ model User {
   preferredLocale Locale   @default(ar) @map("preferred_locale")
   /// null for customers; set for admin accounts.
   roleGroupId     String?  @map("role_group_id") @db.Uuid
-  /// bcrypt hash of the admin PIN for sensitive operations.
+  /// scrypt hash ("salt:hash") of the admin PIN for sensitive operations.
   pinHash         String?  @map("pin_hash")
   isActive        Boolean  @default(true) @map("is_active")
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz

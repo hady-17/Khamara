@@ -7,6 +7,7 @@
     "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
     "build": "tsup",
     "start": "node --env-file-if-exists=../../.env dist/index.js",
+    "pin:set": "tsx --env-file-if-exists=../../.env scripts/set-pin.ts",
     "storage:setup": "tsx --env-file-if-exists=../../.env scripts/setup-storage.ts",
     "typecheck": "tsc --noEmit"
   },

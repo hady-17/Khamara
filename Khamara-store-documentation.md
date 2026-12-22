@@ -152,7 +152,7 @@ External Services:
 | `cors` | `^2.8.5` | CORS configuration |
 | `compression` | `^1.8.0` | Response compression |
 | `express-rate-limit` | `^7.5.0` | Rate limiting |
-| `bcryptjs` | `^3.0.0` | Password/PIN hashing |
+| `bcryptjs` | `^3.0.0` | Not used: Supabase Auth hashes passwords, and PINs use Node's scrypt |
 | `@supabase/supabase-js` | `^2.120.1` | Sign-up, login, refresh, logout (server side) |
 | `jose` | `^6.3.1` | Verifies Supabase access tokens |
 | `sharp` | `^0.35.6` | Processes uploaded product photos |
@@ -781,7 +781,7 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `DELETE` | `/api/account/addresses/:id` | Delete address |
 | `GET` | `/api/account/orders` | Order history (paginated, newest first) |
 | `GET` | `/api/account/orders/:id` | Order detail (404 for another customer's order) |
-| `GET` | `/api/account/loyalty` | Loyalty card & points history |
+| `GET` | `/api/account/loyalty` | Loyalty card & last 100 transactions. The card is created the first time it's asked for |
 
 ### Admin Routes (Authenticated + RBAC)
 
@@ -798,9 +798,9 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `CRUD` | `/api/admin/shipping-zones` | Shipping zone config |
 | `GET` | `/api/admin/inventory` | Inventory overview |
 | `PATCH` | `/api/admin/inventory/:variantId` | Update stock |
-| `GET` | `/api/admin/customers` | Customer list |
+| `GET` | `/api/admin/customers` | Customer list (`?q=` matches name, email, phone; up to 200). Customers are accounts without a role |
 | `GET` | `/api/admin/customers/:id` | Customer detail |
-| `POST` | `/api/admin/loyalty/:cardId/adjust` | Manual points (requires PIN) |
+| `POST` | `/api/admin/loyalty/:userId/adjust` | Add or remove points by hand. Needs `loyalty:write` and the admin's PIN. The balance can't go below zero (`NOT_ENOUGH_POINTS`); a wrong PIN is `INVALID_PIN` (403) |
 | `POST` | `/api/admin/returns` | Process return (requires PIN) |
 | `PATCH` | `/api/admin/returns/:id` | Update return status |
 | `GET` | `/api/admin/audit-log` | Audit trail |
@@ -878,7 +878,8 @@ Sensitive operations require a 4-6 digit admin PIN:
 
 - **Loyalty point manual adjustments** — prevents unauthorized point grants
 - **Return approvals / refunds** — approving or refunding a return (rejecting doesn't need the PIN)
-- PIN is **bcrypt-hashed** in the `User.pin_hash` column
+- PIN is hashed with **scrypt** (`salt:hash`, Node's built-in `crypto`, no extra package) in the `User.pin_hash` column. Set it with `npm run pin:set -w apps/api -- admin@example.com 1234`
+- 5 wrong PINs lock that admin out for 15 minutes (kept in memory, per API process)
 - Sent in request body, verified server-side before processing
 
 ---
@@ -1503,6 +1504,16 @@ router → controller → service → validator
 ---
 
 ## Changelog
+
+### Loyalty API — December 22, 2026
+
+| Change | Reason |
+|--------|--------|
+| Added `modules/loyalty/` and `modules/customer/`; `lib/pin.ts`, `scripts/set-pin.ts` | Loyalty card, manual adjustments, and the customer list the admin screens use |
+| Points are earned when an order becomes `DELIVERED`: `loyalty_points_per_usd` for every whole USD of items (shipping excluded), once per order, in the same transaction as the status change. Guest orders earn nothing | Points only for completed sales; no double credit if the status is set twice |
+| Manual adjustments check the balance in the same statement that changes it | Two removals at once can't take the balance below zero |
+| PIN hashing: bcrypt → scrypt; `bcryptjs` is not used | Built into Node, so no dependency; the PIN is only 4-6 digits, so the lockout is what protects it |
+| `/api/admin/loyalty/:cardId/adjust` → `/:userId/adjust` | The card is created on demand, so the customer id is what the admin screens have |
 
 ### Orders API — December 22, 2026
 

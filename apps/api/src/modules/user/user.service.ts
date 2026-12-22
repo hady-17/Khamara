@@ -51,3 +51,9 @@ const toProfile = (user: UserRow): Profile => ({
   preferredLocale: user.preferredLocale,
   permissions: user.roleGroup?.permissions ?? [],
 });
+
+export async function getProfile(id: string): Promise<Profile> {
+  const user = await findUser(id);
+  if (!user) throw HttpError.notFound();
+  return toProfile(user);
+}

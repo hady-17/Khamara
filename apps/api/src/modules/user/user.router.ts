@@ -9,3 +9,4 @@ export const userRouter = Router();
 userRouter.use(authenticate);
 userRouter.get('/profile', controller.getProfile);
 userRouter.use('/orders', orderRouter);
+userRouter.get('/loyalty', controller.getLoyalty);

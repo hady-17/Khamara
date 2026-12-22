@@ -14,6 +14,7 @@ import {
 import type { z } from 'zod';
 import { recordAudit, type Actor } from '../../lib/audit';
 import { HttpError } from '../../lib/http-error';
+import { awardOrderPoints } from '../loyalty/loyalty.service';
 import { adminOrderInclude, orderInclude, toAdminOrder, toOrder } from './order.mapper';
 
 // ---------- Customer ----------
@@ -118,6 +119,7 @@ export async function updateOrderStatus(
       before: { status: order.status },
       after: { status },
     });
+    if (status === 'DELIVERED') await awardOrderPoints(tx, order);
     return result;
   });
   return toAdminOrder(updated);

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/auth';
+import { customerRouter, loyaltyAdminRouter } from '../customer/customer.router';
 import { adminCategoryRouter } from '../category/category.admin.router';
 import { inventoryRouter } from '../inventory/inventory.router';
 import { adminOrderRouter, dashboardRouter } from '../order/order.admin.router';
@@ -14,3 +15,5 @@ adminRouter.use('/products', adminProductRouter);
 adminRouter.use('/categories', adminCategoryRouter);
 adminRouter.use('/inventory', inventoryRouter);
 adminRouter.use('/orders', adminOrderRouter);
+adminRouter.use('/customers', customerRouter);
+adminRouter.use('/loyalty', loyaltyAdminRouter);

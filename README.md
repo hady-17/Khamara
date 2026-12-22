@@ -15,7 +15,7 @@ The full spec, including API routes, data model and conventions, is in [Khamara-
 | Storefront                                            | In progress     |
 | Checkout (COD, guest and customer)                    | Done            |
 | Orders and admin dashboard                            | Done            |
-| Loyalty                                               | API not started |
+| Loyalty card, points and admin customers              | Done            |
 | Password reset, phone codes, Google and Apple sign-in | API not started |
 
 ## Getting started
