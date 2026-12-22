@@ -279,7 +279,8 @@
       "products": "Products",
       "categories": "Categories",
       "inventory": "Stock",
-      "customers": "Customers"
+      "customers": "Customers",
+      "security": "Security"
     },
     "pin": {
       "confirm": "Confirm",
@@ -532,6 +533,20 @@
       "hidden": "Hidden",
       "emptyTitle": "Nothing matches",
       "emptyText": "Every other size has more stock, or the search found nothing."
+    },
+    "security": {
+      "title": "Security",
+      "pinTitle": "Admin PIN",
+      "pinHint": "The PIN confirms sensitive actions: removing items from an order, returns and loyalty points. 4–6 digits.",
+      "current": "Current PIN",
+      "currentHint": "Leave empty if you have not set a PIN yet.",
+      "new": "New PIN",
+      "confirm": "Repeat the new PIN",
+      "save": "Save PIN",
+      "saving": "Saving…",
+      "saved": "PIN saved.",
+      "mismatch": "The two PINs don't match.",
+      "failed": "Could not save the PIN."
     }
   }
 }

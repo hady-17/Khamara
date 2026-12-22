@@ -4,6 +4,7 @@ import type {
   CustomerSummary,
   Dashboard,
   ManualOrderInput,
+  SetPinInput,
   OrderEvent,
   LoyaltyCard,
   AdminProductListQuery,
@@ -38,7 +39,10 @@ import { toQuery, USE_MOCK } from './api';
 // Everything the admin screens load and change. Browser only.
 
 const mocks = () => import('../mocks/admin');
-const send = (method: 'POST' | 'PATCH', body: unknown) => ({ method, body: JSON.stringify(body) });
+const send = (method: 'POST' | 'PATCH' | 'PUT', body: unknown) => ({
+  method,
+  body: JSON.stringify(body),
+});
 const data = async <T>(reply: Promise<ApiSuccess<T>>) => (await reply).data;
 
 // ---------- Overview and orders ----------
@@ -249,4 +253,12 @@ export async function adjustLoyaltyPoints(
 ): Promise<LoyaltyCard> {
   if (USE_MOCK) return (await mocks()).adjustLoyaltyPoints(userId, input);
   return data(authed(`/admin/loyalty/${userId}/adjust`, send('POST', input)));
+}
+
+// ---------- Admin PIN ----------
+
+/** Sets the signed-in admin's PIN, or changes it (then the current one is needed). */
+export async function setAdminPin(input: SetPinInput): Promise<void> {
+  if (USE_MOCK) return (await mocks()).setAdminPin(input);
+  await authed('/admin/pin', send('PUT', input));
 }

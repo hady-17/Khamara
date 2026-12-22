@@ -9,8 +9,8 @@ import { NoAccess } from './NoAccess';
 
 type Props = {
   title: React.ReactNode;
-  /** Needed to see the page at all. */
-  permission: Permission;
+  /** Needed to see the page at all. Without one, any admin can open it. */
+  permission?: Permission;
   /** The list this page came from. */
   back?: { href: string; label: string };
   /** The page's main action, beside the title. */
@@ -21,7 +21,7 @@ type Props = {
 export function AdminPage({ title, permission, back, action, children }: Props) {
   const t = useTranslations('Admin');
   const can = useCan();
-  if (!can(permission)) return <NoAccess />;
+  if (permission && !can(permission)) return <NoAccess />;
 
   return (
     <div className="mx-auto max-w-6xl">

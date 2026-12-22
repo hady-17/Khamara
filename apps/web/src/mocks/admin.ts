@@ -45,6 +45,7 @@ import {
   type UpdateReturnInput,
   type UpdateVariantInput,
   type Variant,
+  type SetPinInput,
 } from '@abaya/shared';
 import type { AdminOrder, Dashboard } from '../lib/admin';
 import { ApiRequestError } from '../lib/api';
@@ -62,7 +63,14 @@ import { adjustCustomerPoints, getCustomerDetail, listCustomerSummaries } from '
 // which can't see this browser's storage.
 
 /** PIN used in every mock that requires one. The UI shows it as a hint. */
-const MOCK_PIN = '1234';
+const PIN_KEY = 'khamara-mock-pin';
+const DEFAULT_PIN = '1234';
+const currentPin = () => localStorage.getItem(PIN_KEY) ?? DEFAULT_PIN;
+
+export function setAdminPin({ pin, currentPin: given }: SetPinInput): void {
+  if (given !== currentPin()) throw wrongPin();
+  localStorage.setItem(PIN_KEY, pin);
+}
 const wrongPin = () => new ApiRequestError(403, 'INVALID_PIN', 'Wrong PIN');
 
 const KEY = 'khamara-mock-catalog';
@@ -447,7 +455,7 @@ function guardEdit(order: AdminOrder) {
 }
 
 export function deleteOrderItem(orderId: string, itemId: string, pin: string): AdminOrder {
-  if (pin !== MOCK_PIN) throw wrongPin();
+  if (pin !== currentPin()) throw wrongPin();
   const order = getOrder(orderId);
   guardEdit(order);
   if (order.items.length <= 1) throw conflict('An order needs at least one piece');
@@ -464,7 +472,7 @@ export function updateOrderItemQty(
   quantity: number,
   pin: string,
 ): AdminOrder {
-  if (pin !== MOCK_PIN) throw wrongPin();
+  if (pin !== currentPin()) throw wrongPin();
   if (quantity < 1) throw conflict('Quantity must be at least 1');
   const order = getOrder(orderId);
   guardEdit(order);
@@ -516,7 +524,7 @@ export function updateReturn(id: string, input: UpdateReturnInput): Return {
   const { status, pin, refundAmount } = updateReturnSchema.parse(input);
   if (!canTransitionReturn(ret.status, status))
     throw conflict(`Can't go from ${ret.status} to ${status}`);
-  if (returnRequiresPin(status) && pin !== MOCK_PIN) throw wrongPin();
+  if (returnRequiresPin(status) && pin !== currentPin()) throw wrongPin();
   const updated: Return = {
     ...ret,
     status,

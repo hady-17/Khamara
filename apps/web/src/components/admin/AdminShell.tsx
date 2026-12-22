@@ -21,7 +21,8 @@ const PAGES = [
   { href: '/admin/products', key: 'products', permission: 'products:read' },
   { href: '/admin/categories', key: 'categories', permission: 'categories:read' },
   { href: '/admin/inventory', key: 'inventory', permission: 'inventory:read' },
-] as const satisfies { href: string; key: string; permission: Permission }[];
+  { href: '/admin/security', key: 'security', permission: null },
+] as const satisfies { href: string; key: string; permission: Permission | null }[];
 
 /** The page an address belongs to: /admin/orders/123 is under Orders. */
 const isCurrent = (href: string, pathname: string) =>
@@ -41,7 +42,7 @@ function Navigation({ onNavigate, drawer = false }: NavProps) {
     <>
       <nav aria-label={t('title')} className="grow">
         <ul className={drawer ? undefined : 'space-y-1 ps-4'}>
-          {PAGES.filter(({ permission }) => can(permission)).map(({ href, key }) => {
+          {PAGES.filter(({ permission }) => !permission || can(permission)).map(({ href, key }) => {
             const current = isCurrent(href, pathname);
             return (
               <li key={key}>
