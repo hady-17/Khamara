@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_STOCK } from '../constants/config';
 import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES, RETURN_STATUSES } from '../types/enums';
 import {
   currencySchema,
@@ -199,5 +200,46 @@ export const updateReturnSchema = z
     path: ['refundAmount'],
   });
 
+// ---------- Admin order editing (PIN required) ----------
+
+export const orderItemParamsSchema = z.object({ id: idSchema, itemId: idSchema });
+
+/** DELETE /api/admin/orders/:id/items/:itemId */
+export const deleteOrderItemSchema = z.object({ pin: pinSchema });
+
+/** PATCH /api/admin/orders/:id/items/:itemId */
+export const updateOrderItemSchema = z.object({
+  quantity: z.int().min(1).max(MAX_STOCK),
+  pin: pinSchema,
+});
+
 /** GET /api/admin/returns */
 export const returnListQuerySchema = z.object({ orderId: idSchema });
+
+/** POST /api/admin/orders: an order taken by phone or in person, for an account or a guest. */
+export const manualOrderSchema = z
+  .object({
+    customerId: idSchema.optional(),
+    guest: z
+      .object({
+        fullName: textSchema(120),
+        phone: lebanesePhoneSchema,
+        email: emailSchema.optional(),
+      })
+      .optional(),
+    address: z.object({
+      region: addressInputSchema.shape.region,
+      city: textSchema(100),
+      line1: textSchema(200),
+    }),
+    shippingZoneId: idSchema,
+    items: z
+      .array(z.object({ variantId: idSchema, quantity: z.int().min(1).max(MAX_STOCK) }))
+      .min(1)
+      .max(50),
+    notes: z.string().trim().max(500).optional(),
+  })
+  .refine((o) => (o.customerId === undefined) !== (o.guest === undefined), {
+    message: 'Give either customerId or guest',
+    path: ['customerId'],
+  });

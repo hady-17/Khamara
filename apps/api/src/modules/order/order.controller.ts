@@ -5,7 +5,11 @@ import type {
   Order,
   Paginated,
   cancelOrderSchema,
+  deleteOrderItemSchema,
   idParamsSchema,
+  manualOrderSchema,
+  orderItemParamsSchema,
+  updateOrderItemSchema,
   paginationQuerySchema,
   orderListQuerySchema,
   updateOrderStatusSchema,
@@ -14,6 +18,7 @@ import type { RequestHandler } from 'express';
 import { actorFrom } from '../../lib/audit';
 import { currentUser } from '../../middleware/auth';
 import { validated } from '../../middleware/validate';
+import * as edit from './order.edit.service';
 import * as service from './order.service';
 
 export const listMyOrders: RequestHandler = async (req, res) => {
@@ -57,4 +62,24 @@ export const cancel: RequestHandler = async (req, res) => {
 export const dashboard: RequestHandler = async (_req, res) => {
   const data = await service.getDashboard();
   res.json({ data } satisfies ApiSuccess<Dashboard>);
+};
+
+export const createManualOrder: RequestHandler = async (req, res) => {
+  const body = validated<typeof manualOrderSchema>(req, 'body');
+  const data = await edit.createManualOrder(body, actorFrom(req));
+  res.status(201).json({ data } satisfies ApiSuccess<AdminOrder>);
+};
+
+export const updateItem: RequestHandler = async (req, res) => {
+  const { id, itemId } = validated<typeof orderItemParamsSchema>(req, 'params');
+  const body = validated<typeof updateOrderItemSchema>(req, 'body');
+  const data = await edit.updateOrderItemQuantity(id, itemId, body, actorFrom(req));
+  res.json({ data } satisfies ApiSuccess<AdminOrder>);
+};
+
+export const deleteItem: RequestHandler = async (req, res) => {
+  const { id, itemId } = validated<typeof orderItemParamsSchema>(req, 'params');
+  const { pin } = validated<typeof deleteOrderItemSchema>(req, 'body');
+  const data = await edit.deleteOrderItem(id, itemId, pin, actorFrom(req));
+  res.json({ data } satisfies ApiSuccess<AdminOrder>);
 };

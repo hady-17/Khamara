@@ -2,7 +2,15 @@ import { Router } from 'express';
 import { requirePermission } from '../../middleware/rbac';
 import { validate } from '../../middleware/validate';
 import * as controller from './order.controller';
-import { cancelSchemas, idSchemas, orderListSchemas, updateStatusSchemas } from './order.validator';
+import {
+  cancelSchemas,
+  deleteItemSchemas,
+  idSchemas,
+  manualOrderSchemas,
+  orderListSchemas,
+  updateItemSchemas,
+  updateStatusSchemas,
+} from './order.validator';
 
 /** /api/admin/orders and /api/admin/dashboard — mounted by admin.router. */
 export const adminOrderRouter = Router();
@@ -22,3 +30,16 @@ adminOrderRouter.patch(
   controller.updateStatus,
 );
 adminOrderRouter.post('/:id/cancel', write, validate(cancelSchemas), controller.cancel);
+adminOrderRouter.post('/', write, validate(manualOrderSchemas), controller.createManualOrder);
+adminOrderRouter.patch(
+  '/:id/items/:itemId',
+  write,
+  validate(updateItemSchemas),
+  controller.updateItem,
+);
+adminOrderRouter.delete(
+  '/:id/items/:itemId',
+  write,
+  validate(deleteItemSchemas),
+  controller.deleteItem,
+);

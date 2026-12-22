@@ -1,6 +1,8 @@
 import { type Prisma, prisma } from '@abaya/db';
 import {
   ORDER_STATUSES,
+  canTransition,
+  isCancellable,
   paginationMeta,
   type AdminOrder,
   type Dashboard,
@@ -86,17 +88,31 @@ export async function getAdminOrder(id: string): Promise<AdminOrder> {
   return toAdminOrder(order);
 }
 
+/** Loads the order for a status change, holding its row until the transaction ends. */
+async function lockOrder(tx: Prisma.TransactionClient, id: string) {
+  await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id}::uuid FOR UPDATE`;
+  const order = await tx.order.findUnique({ where: { id }, include: { items: true } });
+  if (!order) throw HttpError.notFound();
+  return order;
+}
+
 export async function updateOrderStatus(
   id: string,
   { status, note }: z.infer<typeof updateOrderStatusSchema>,
   actor: Actor,
 ): Promise<AdminOrder> {
-  const order = await prisma.order.findUnique({ where: { id } });
-  if (!order) throw HttpError.notFound();
-  if (order.status === status)
-    throw new HttpError(409, 'NO_CHANGE', 'The order is already in that status');
-
   const updated = await prisma.$transaction(async (tx) => {
+    const order = await lockOrder(tx, id);
+    if (order.status === status) {
+      throw new HttpError(409, 'NO_CHANGE', 'The order is already in that status');
+    }
+    if (!canTransition(order.status, status)) {
+      throw new HttpError(
+        409,
+        'BAD_TRANSITION',
+        `A ${order.status.toLowerCase()} order can't become ${status.toLowerCase()}`,
+      );
+    }
     const result = await tx.order.update({
       where: { id },
       data: {
@@ -125,26 +141,24 @@ export async function updateOrderStatus(
   return toAdminOrder(updated);
 }
 
-/** Cancels the order and restores each item's stock. */
+/** Cancels the order and restores each item's stock. Only before it is delivered. */
 export async function cancelOrder(
   id: string,
   { reason }: z.infer<typeof cancelOrderSchema>,
   actor: Actor,
 ): Promise<AdminOrder> {
-  const order = await prisma.order.findUnique({
-    where: { id },
-    include: { items: true },
-  });
-  if (!order) throw HttpError.notFound();
-  if (order.status === 'CANCELLED' || order.status === 'RETURNED') {
-    throw new HttpError(
-      409,
-      'ORDER_NOT_CANCELLABLE',
-      `Order is already ${order.status.toLowerCase()}`,
-    );
-  }
-
   const updated = await prisma.$transaction(async (tx) => {
+    const order = await lockOrder(tx, id);
+    if (order.status === 'CANCELLED') {
+      throw new HttpError(409, 'ORDER_NOT_CANCELLABLE', 'Order is already cancelled');
+    }
+    if (!isCancellable(order.status)) {
+      throw new HttpError(
+        409,
+        'ORDER_NOT_CANCELLABLE',
+        `A ${order.status.toLowerCase()} order can't be cancelled`,
+      );
+    }
     for (const item of order.items) {
       if (item.variantId) {
         await tx.inventory.updateMany({

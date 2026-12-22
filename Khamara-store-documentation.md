@@ -793,6 +793,9 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `CRUD` | `/api/admin/bundles` | Bundle management |
 | `GET` | `/api/admin/orders` | All orders (`?page&pageSize&status&q`; `q` matches order number, email, name) |
 | `GET` | `/api/admin/orders/:id` | Order detail with email, cancel reason and status history |
+| `POST` | `/api/admin/orders` | Enter an order taken by phone or in person, for an account (`customerId`) or a guest (`guest`). Cash on delivery; takes stock like checkout |
+| `PATCH` | `/api/admin/orders/:id/items/:itemId` | Change an item's quantity (PIN). Only `PENDING` or `CONFIRMED` orders (`ORDER_LOCKED`); totals and the unpaid payment follow; stock is taken or returned |
+| `DELETE` | `/api/admin/orders/:id/items/:itemId` | Remove an item (PIN, in the body). The last item can't be removed (`LAST_ITEM`): cancel the order |
 | `PATCH` | `/api/admin/orders/:id/status` | Update order status |
 | `POST` | `/api/admin/orders/:id/cancel` | Cancel order and return its items to stock (once only) |
 | `CRUD` | `/api/admin/shipping-zones` | Shipping zone config |
@@ -897,6 +900,7 @@ Sensitive operations require a 4-6 digit admin PIN:
 ```
 
 - Transitions live in `packages/shared/src/constants/order-status.ts` (`ORDER_TRANSITIONS`); the API enforces them and the admin UI uses `adminTransitions()` to show only valid actions.
+- The API refuses any other move (`BAD_TRANSITION`), and only orders up to `SHIPPED` can be cancelled. Status changes, cancels and item edits lock the order row, so two at once can't both apply.
 - `DELIVERED → RETURNED` is system-only: it happens when the last item's return is refunded. Admins never set it directly.
 
 ### Returns (per item)
@@ -1505,6 +1509,15 @@ router → controller → service → validator
 ---
 
 ## Changelog
+
+### Order editing — December 22, 2026
+
+| Change | Reason |
+|--------|--------|
+| Added `POST /api/admin/orders`, and `PATCH`/`DELETE /api/admin/orders/:id/items/:itemId` (`order.edit.service.ts`) | Orders entered by the store, and corrections before an order is prepared |
+| Status changes now follow `ORDER_TRANSITIONS`; cancelling is refused once an order is delivered or returned | Before this, any status could be set, so a delivered order could go back to pending and be edited, and cancelling a delivered order restocked it and kept its points |
+| Status changes, cancels and item edits lock the order row and read the order inside the transaction | A cancel racing an item delete restocked the item twice |
+| Stock held by carts whose time is up is freed before editing or entering an order takes stock | Same reason as checkout: it isn't really taken |
 
 ### Returns API — December 22, 2026
 

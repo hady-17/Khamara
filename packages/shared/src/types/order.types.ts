@@ -7,6 +7,7 @@ import type {
   createReturnSchema,
   dashboardSchema,
   guestCheckoutSchema,
+  manualOrderSchema,
   orderEventSchema,
   orderItemSchema,
   orderListQuerySchema,
@@ -53,3 +54,5 @@ export type UpdateShippingZoneInput = z.input<typeof updateShippingZoneSchema>;
 export type LoyaltyCard = z.infer<typeof loyaltyCardSchema>;
 export type LoyaltyTx = z.infer<typeof loyaltyTxSchema>;
 export type AdjustPointsInput = z.input<typeof adjustPointsSchema>;
+
+export type ManualOrderInput = z.input<typeof manualOrderSchema>;
