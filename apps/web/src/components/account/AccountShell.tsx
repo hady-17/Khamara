@@ -39,13 +39,23 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
             <h1 className="text-4xl lg:text-5xl rtl:leading-snug">
               {t('hello', { name: user.fullName })}
             </h1>
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="-mt-1 py-3 whitespace-nowrap underline underline-offset-4 focus-visible:outline-foil-light"
-            >
-              {t('signOut')}
-            </button>
+            <div className="flex flex-wrap justify-end gap-x-6">
+              {user.permissions.length > 0 && (
+                <Link
+                  href="/admin"
+                  className="-mt-1 py-3 whitespace-nowrap underline underline-offset-4 focus-visible:outline-foil-light"
+                >
+                  {t('admin')}
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="-mt-1 py-3 whitespace-nowrap underline underline-offset-4 focus-visible:outline-foil-light"
+              >
+                {t('signOut')}
+              </button>
+            </div>
           </div>
           <nav aria-label={t('title')} className="mt-8 flex items-end gap-1 overflow-x-auto">
             {TABS.map(({ href, key }) => (

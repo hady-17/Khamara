@@ -21,31 +21,31 @@ const BURGUNDY = '122 40 56';
 const SCENES = {
   /** Home, behind the category cards: the warmest one. */
   dawn: [
-    { rgb: BLUSH, strength: 0.34, x: '4%', y: '58%', size: 1 },
+    { rgb: BLUSH, strength: 0.24, x: '4%', y: '58%', size: 1 },
     { rgb: FOREST, strength: 0.13, x: '24%', y: '86%', size: 0.75 },
-    { rgb: FOIL, strength: 0.24, x: '102%', y: '62%', size: 1.1 },
+    { rgb: FOIL, strength: 0.18, x: '102%', y: '62%', size: 1.1 },
     { rgb: BURGUNDY, strength: 0.09, x: '78%', y: '88%', size: 0.7 },
   ],
   /** Home, behind the new pieces. */
   dusk: [
     { rgb: FOREST, strength: 0.14, x: '100%', y: '46%', size: 1 },
-    { rgb: BLUSH, strength: 0.36, x: '58%', y: '70%', size: 0.95 },
+    { rgb: BLUSH, strength: 0.24, x: '58%', y: '70%', size: 0.95 },
     { rgb: BURGUNDY, strength: 0.08, x: '-4%', y: '78%', size: 0.8 },
   ],
   /** Product lists: quiet, so the photos lead. */
   shelf: [
-    { rgb: BLUSH, strength: 0.24, x: '96%', y: '22rem', size: 1 },
+    { rgb: BLUSH, strength: 0.18, x: '96%', y: '22rem', size: 1 },
     { rgb: FOREST, strength: 0.1, x: '34%', y: '46rem', size: 0.9 },
     { rgb: FOIL, strength: 0.16, x: '104%', y: '78rem', size: 1 },
   ],
   /** One product: light gathers behind the details. */
   spotlight: [
-    { rgb: BLUSH, strength: 0.34, x: '92%', y: '34%', size: 1 },
+    { rgb: BLUSH, strength: 0.24, x: '92%', y: '34%', size: 1 },
     { rgb: FOREST, strength: 0.11, x: '66%', y: '78%', size: 0.8 },
   ],
   /** Forms and account pages: just enough to not be flat. */
   hush: [
-    { rgb: BLUSH, strength: 0.22, x: '100%', y: '16rem', size: 0.95 },
+    { rgb: BLUSH, strength: 0.17, x: '100%', y: '16rem', size: 0.95 },
     { rgb: FOREST, strength: 0.08, x: '0%', y: '40rem', size: 0.9 },
   ],
 } satisfies Record<string, Orb[]>;

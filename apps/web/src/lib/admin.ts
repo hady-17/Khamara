@@ -1,0 +1,297 @@
+import type {
+  LebanonRegion,
+  LoyaltyCard,
+  Profile,
+  AdminProductListQuery,
+  AdminProductSummary,
+  AdjustPointsInput,
+  ApiSuccess,
+  CancelOrderInput,
+  Category,
+  CategoryNode,
+  CreateCategoryInput,
+  CreateProductInput,
+  CreateReturnInput,
+  CreateVariantInput,
+  InventoryItem,
+  InventoryListQuery,
+  Order,
+  OrderListQuery,
+  OrderStatus,
+  Paginated,
+  ProductDetail,
+  Return,
+  UpdateInventoryInput,
+  UpdateOrderStatusInput,
+  UpdateProductImageInput,
+  UpdateProductInput,
+  UpdateReturnInput,
+  UpdateVariantInput,
+} from '@abaya/shared';
+import { authed } from './account';
+import { toQuery, USE_MOCK } from './api';
+
+// Everything the admin screens load and change. Browser only.
+
+const mocks = () => import('../mocks/admin');
+const send = (method: 'POST' | 'PATCH', body: unknown) => ({ method, body: JSON.stringify(body) });
+const data = async <T>(reply: Promise<ApiSuccess<T>>) => (await reply).data;
+
+// ---------- Overview and orders ----------
+// The API doesn't have these routes yet. The types here are what the screens need
+// from them, and should move to @abaya/shared when the routes are written.
+
+export type Dashboard = {
+  /** The last 30 days, oldest first, today included. Cancelled and returned orders don't count. */
+  days: { date: string; sales: number; orders: number }[];
+  /** Sales in the 30 days before those. */
+  previousSales: number;
+  statusCounts: Record<OrderStatus, number>;
+  recentOrders: Order[];
+};
+
+export type OrderEvent = {
+  id: string;
+  toStatus: OrderStatus;
+  note: string | null;
+  createdAt: string;
+};
+
+export type AdminOrder = Order & {
+  /** Null for a guest who didn't leave one. */
+  email: string | null;
+  cancelReason: string | null;
+  /** Oldest first. */
+  events: OrderEvent[];
+};
+
+export async function getDashboard(): Promise<Dashboard> {
+  if (USE_MOCK) return (await mocks()).getDashboard();
+  return data(authed('/admin/dashboard'));
+}
+
+export async function listOrders(query: OrderListQuery): Promise<Paginated<Order>> {
+  if (USE_MOCK) return (await mocks()).listOrders(query);
+  return authed(`/admin/orders?${toQuery(query)}`);
+}
+
+export async function getOrder(id: string): Promise<AdminOrder> {
+  if (USE_MOCK) return (await mocks()).getOrder(id);
+  return data(authed(`/admin/orders/${id}`));
+}
+
+export async function updateOrderStatus(
+  id: string,
+  input: UpdateOrderStatusInput,
+): Promise<AdminOrder> {
+  if (USE_MOCK) return (await mocks()).updateOrderStatus(id, input);
+  return data(authed(`/admin/orders/${id}/status`, send('PATCH', input)));
+}
+
+export async function cancelOrder(id: string, input: CancelOrderInput): Promise<AdminOrder> {
+  if (USE_MOCK) return (await mocks()).cancelOrder(id, input);
+  return data(authed(`/admin/orders/${id}/cancel`, send('POST', input)));
+}
+
+// ---------- Products ----------
+// Every change answers with the whole product, so a screen can replace its copy.
+
+export async function listAdminProducts(
+  query: AdminProductListQuery,
+): Promise<Paginated<AdminProductSummary>> {
+  if (USE_MOCK) return (await mocks()).listProducts(query);
+  return authed(`/admin/products?${toQuery(query)}`);
+}
+
+export async function getAdminProduct(id: string): Promise<ProductDetail> {
+  if (USE_MOCK) return (await mocks()).getProduct(id);
+  return data(authed(`/admin/products/${id}`));
+}
+
+export async function createProduct(input: CreateProductInput): Promise<ProductDetail> {
+  if (USE_MOCK) return (await mocks()).createProduct(input);
+  return data(authed('/admin/products', send('POST', input)));
+}
+
+export async function updateProduct(id: string, input: UpdateProductInput): Promise<ProductDetail> {
+  if (USE_MOCK) return (await mocks()).updateProduct(id, input);
+  return data(authed(`/admin/products/${id}`, send('PATCH', input)));
+}
+
+export async function deleteProduct(id: string): Promise<void> {
+  if (USE_MOCK) return (await mocks()).deleteProduct(id);
+  await authed(`/admin/products/${id}`, { method: 'DELETE' });
+}
+
+export async function addVariant(id: string, input: CreateVariantInput): Promise<ProductDetail> {
+  if (USE_MOCK) return (await mocks()).addVariant(id, input);
+  return data(authed(`/admin/products/${id}/variants`, send('POST', input)));
+}
+
+export async function updateVariant(
+  id: string,
+  variantId: string,
+  input: UpdateVariantInput,
+): Promise<ProductDetail> {
+  if (USE_MOCK) return (await mocks()).updateVariant(id, variantId, input);
+  return data(authed(`/admin/products/${id}/variants/${variantId}`, send('PATCH', input)));
+}
+
+export async function deleteVariant(id: string, variantId: string): Promise<ProductDetail> {
+  if (USE_MOCK) return (await mocks()).deleteVariant(id, variantId);
+  return data(authed(`/admin/products/${id}/variants/${variantId}`, { method: 'DELETE' }));
+}
+
+/** The request body is the file itself, not a form. */
+export async function uploadImage(id: string, file: File): Promise<ProductDetail> {
+  if (USE_MOCK) return (await mocks()).uploadImage(id, file);
+  const headers = { 'Content-Type': file.type };
+  return data(
+    authed(`/admin/products/${id}/images/upload`, { method: 'POST', body: file, headers }),
+  );
+}
+
+export async function updateImage(
+  id: string,
+  imageId: string,
+  input: UpdateProductImageInput,
+): Promise<ProductDetail> {
+  if (USE_MOCK) return (await mocks()).updateImage(id, imageId, input);
+  return data(authed(`/admin/products/${id}/images/${imageId}`, send('PATCH', input)));
+}
+
+export async function deleteImage(id: string, imageId: string): Promise<ProductDetail> {
+  if (USE_MOCK) return (await mocks()).deleteImage(id, imageId);
+  return data(authed(`/admin/products/${id}/images/${imageId}`, { method: 'DELETE' }));
+}
+
+// ---------- Categories ----------
+
+export async function getAdminCategories(): Promise<CategoryNode[]> {
+  if (USE_MOCK) return (await mocks()).getCategories();
+  return data(authed('/admin/categories'));
+}
+
+/** Adds a category, or changes the one with this id. */
+export async function saveCategory(input: CreateCategoryInput, id?: string): Promise<void> {
+  if (USE_MOCK) return (await mocks()).saveCategory(input, id);
+  await (id
+    ? authed<ApiSuccess<Category>>(`/admin/categories/${id}`, send('PATCH', input))
+    : authed<ApiSuccess<Category>>('/admin/categories', send('POST', input)));
+}
+
+export async function deleteCategory(id: string): Promise<void> {
+  if (USE_MOCK) return (await mocks()).deleteCategory(id);
+  await authed(`/admin/categories/${id}`, { method: 'DELETE' });
+}
+
+// ---------- Stock ----------
+
+/** Lowest stock first. */
+export async function listInventory(query: InventoryListQuery): Promise<Paginated<InventoryItem>> {
+  if (USE_MOCK) return (await mocks()).listInventory(query);
+  return authed(`/admin/inventory?${toQuery(query)}`);
+}
+
+export async function updateInventory(
+  variantId: string,
+  input: UpdateInventoryInput,
+): Promise<InventoryItem> {
+  if (USE_MOCK) return (await mocks()).updateInventory(variantId, input);
+  return data(authed(`/admin/inventory/${variantId}`, send('PATCH', input)));
+}
+
+// ---------- Order editing (PIN-protected) ----------
+
+export async function deleteOrderItem(
+  orderId: string,
+  itemId: string,
+  pin: string,
+): Promise<AdminOrder> {
+  if (USE_MOCK) return (await mocks()).deleteOrderItem(orderId, itemId, pin);
+  return data(
+    authed(`/admin/orders/${orderId}/items/${itemId}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ pin }),
+    }),
+  );
+}
+
+export async function updateOrderItemQty(
+  orderId: string,
+  itemId: string,
+  quantity: number,
+  pin: string,
+): Promise<AdminOrder> {
+  if (USE_MOCK) return (await mocks()).updateOrderItemQty(orderId, itemId, quantity, pin);
+  return data(authed(`/admin/orders/${orderId}/items/${itemId}`, send('PATCH', { quantity, pin })));
+}
+
+// ---------- Returns ----------
+
+export async function listReturns(orderId: string): Promise<Return[]> {
+  if (USE_MOCK) return (await mocks()).listReturns(orderId);
+  return data(authed(`/admin/returns?orderId=${orderId}`));
+}
+
+export async function createReturn(input: CreateReturnInput): Promise<Return> {
+  if (USE_MOCK) return (await mocks()).createReturn(input);
+  return data(authed('/admin/returns', send('POST', input)));
+}
+
+export async function updateReturn(id: string, input: UpdateReturnInput): Promise<Return> {
+  if (USE_MOCK) return (await mocks()).updateReturn(id, input);
+  return data(authed(`/admin/returns/${id}`, send('PATCH', input)));
+}
+
+// ---------- Manual order creation ----------
+
+export type ManualOrderInput = {
+  customerId?: string;
+  guest?: { fullName: string; phone: string; email?: string };
+  address: { region: LebanonRegion; city: string; line1: string };
+  shippingZoneId: string;
+  items: { variantId: string; quantity: number }[];
+  notes?: string;
+};
+
+export async function adminCreateOrder(input: ManualOrderInput): Promise<AdminOrder> {
+  if (USE_MOCK) return (await mocks()).adminCreateOrder(input);
+  return data(authed('/admin/orders', send('POST', input)));
+}
+
+// ---------- Customers ----------
+
+export type CustomerSummary = {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  orderCount: number;
+  totalSpent: number;
+  pointsBalance: number;
+};
+
+export type CustomerDetail = {
+  profile: Profile;
+  orders: Order[];
+  loyalty: LoyaltyCard;
+};
+
+export async function listCustomers(q?: string): Promise<CustomerSummary[]> {
+  if (USE_MOCK) return (await mocks()).listCustomerSummaries(q);
+  return data(authed(`/admin/customers${q ? `?q=${encodeURIComponent(q)}` : ''}`));
+}
+
+export async function getCustomer(id: string): Promise<CustomerDetail> {
+  if (USE_MOCK) return (await mocks()).getCustomerDetail(id);
+  return data(authed(`/admin/customers/${id}`));
+}
+
+export async function adjustLoyaltyPoints(
+  userId: string,
+  input: AdjustPointsInput,
+): Promise<LoyaltyCard> {
+  if (USE_MOCK) return (await mocks()).adjustLoyaltyPoints(userId, input);
+  return data(authed(`/admin/loyalty/${userId}/adjust`, send('POST', input)));
+}

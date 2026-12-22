@@ -9,12 +9,18 @@ import {
 /** Sizes offered as filters. The API has no list of the sizes in use. */
 export const SIZES = ['52', '54', '56', '58'];
 
+/** Every size a product can be given. */
+export const ALL_SIZES = [...SIZES, 'One size'];
+
 /** Price ranges offered as filters, in cents. */
 export const PRICE_RANGES = [
   { key: 'under50', minPrice: undefined, maxPrice: '4999' },
   { key: 'from50to100', minPrice: '5000', maxPrice: '10000' },
   { key: 'over100', minPrice: '10001', maxPrice: undefined },
 ] as const;
+
+/** At this many units or fewer, a size counts as running low. */
+export const LOW_STOCK = 3;
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 

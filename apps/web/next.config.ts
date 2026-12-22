@@ -16,10 +16,16 @@ if (existsSync(rootEnv)) {
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
+// Product photos are served from Supabase Storage.
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Workspace packages ship TypeScript source; Next compiles them.
   transpilePackages: ['@abaya/shared'],
+  images: {
+    remotePatterns: supabaseUrl ? [new URL('/storage/v1/object/public/**', supabaseUrl)] : [],
+  },
 };
 
 export default withNextIntl(nextConfig);

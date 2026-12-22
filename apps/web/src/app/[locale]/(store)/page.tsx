@@ -146,7 +146,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             </h2>
             {lead && <ProductCard product={lead} lead />}
           </div>
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-10 lg:gap-x-7 lg:pt-10">
+          <ul className="grid grid-cols-2 items-start gap-x-4 gap-y-10 lg:gap-x-7 lg:pt-10">
             {others.map((product) => (
               <li key={product.id} className="even:mt-12">
                 <ProductCard product={product} />

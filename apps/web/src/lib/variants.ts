@@ -26,3 +26,12 @@ export const colorHex = (color: string) => COLORS[color]?.hex ?? '#b9aa98';
 /** "One size" is the only size that's a word; the rest are numbers. */
 export const sizeLabel = (size: string, locale: Locale) =>
   locale === 'ar' && size === 'One size' ? 'مقاس واحد' : size;
+
+/** "NAVY-SATIN-ABAYA-NAVY-56": unique per product, colour and size. */
+export const skuFor = (slug: string, color: string, size: string) =>
+  [slug, color, size]
+    .join('-')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(-64);

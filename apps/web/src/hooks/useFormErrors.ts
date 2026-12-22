@@ -23,6 +23,14 @@ export function useFormErrors() {
       return null;
     },
 
+    /** For the form's onInput: a message goes away once its field is being fixed. */
+    clearOnInput: (event: React.FormEvent) => {
+      const name = (event.target as HTMLElement).getAttribute('name') ?? '';
+      if (name in errors) {
+        setErrors(Object.fromEntries(Object.entries(errors).filter(([key]) => key !== name)));
+      }
+    },
+
     /** Props for a field: its name, and its message if there's something to fix. */
     field: (name: string) => {
       const key = errors[name];

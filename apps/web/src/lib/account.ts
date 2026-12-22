@@ -90,11 +90,15 @@ async function accessToken(): Promise<string> {
   return isFresh(session) ? session.accessToken : renewOnce();
 }
 
-/** An API call as the signed-in customer. If the session is no longer valid, it ends here too. */
-async function authed<T>(path: string, init?: { method: string; body?: string }): Promise<T> {
+/** An API call as the signed-in person. If the session is no longer valid, it ends here too. */
+export async function authed<T>(
+  path: string,
+  init?: { method: string; body?: string | File; headers?: Record<string, string> },
+): Promise<T> {
   try {
     const token = await accessToken();
-    return await request<T>(path, { ...init, headers: { Authorization: `Bearer ${token}` } });
+    const headers = { ...init?.headers, Authorization: `Bearer ${token}` };
+    return await request<T>(path, { ...init, headers });
   } catch (error) {
     if (
       error instanceof ApiRequestError &&

@@ -20,7 +20,7 @@ type Props = {
 export function AddressForm({ address, onSaved, onCancel }: Props) {
   const t = useTranslations('Addresses');
   const tForms = useTranslations('Forms');
-  const { check, field } = useFormErrors();
+  const { check, clearOnInput, field } = useFormErrors();
   const [status, setStatus] = useState<'idle' | 'saving' | 'failed'>('idle');
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -53,6 +53,7 @@ export function AddressForm({ address, onSaved, onCancel }: Props) {
     <form
       onSubmit={(event) => void submit(event)}
       noValidate
+      onInput={clearOnInput}
       className="grid items-start gap-5 rounded-2xl border border-foil/30 bg-paper p-5 shadow-feature sm:grid-cols-2 sm:p-8"
     >
       <h3 className="text-2xl sm:col-span-2">{address ? t('editTitle') : t('newTitle')}</h3>

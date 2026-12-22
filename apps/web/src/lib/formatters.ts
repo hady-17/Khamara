@@ -14,9 +14,32 @@ export function formatMoney(amount: number, currency: Currency = DEFAULT_CURRENC
 export const localName = (item: { nameEn: string; nameAr: string }, locale: Locale) =>
   locale === 'ar' ? item.nameAr : item.nameEn;
 
+const arabicOrEnglish = (locale: Locale) => (locale === 'ar' ? 'ar-LB-u-nu-latn' : 'en-GB');
+
 /** "12 December 2026", with the month names used in Lebanon (كانون الأول). */
 export const formatDate = (iso: string, locale: Locale) =>
-  new Intl.DateTimeFormat(locale === 'ar' ? 'ar-LB-u-nu-latn' : 'en-GB', {
+  new Intl.DateTimeFormat(arabicOrEnglish(locale), {
     dateStyle: 'long',
+    timeZone: 'Asia/Beirut',
+  }).format(new Date(iso));
+
+/** "12 Dec". Takes a timestamp, or a plain date like 2026-12-17. */
+export const formatDay = (iso: string, locale: Locale) =>
+  iso &&
+  new Intl.DateTimeFormat(arabicOrEnglish(locale), {
+    day: 'numeric',
+    month: 'short',
+    // A plain date has no time of day to convert.
+    timeZone: iso.length === 10 ? 'UTC' : 'Asia/Beirut',
+  }).format(new Date(iso));
+
+/** "12 Dec 2026, 14:05", in Lebanon's time. */
+export const formatDateTime = (iso: string, locale: Locale) =>
+  new Intl.DateTimeFormat(arabicOrEnglish(locale), {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
     timeZone: 'Asia/Beirut',
   }).format(new Date(iso));

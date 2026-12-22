@@ -3,4 +3,4 @@
  * own pages are allowed, so a link can't use the sign-in page to send people elsewhere.
  */
 export const safeNextPath = (value: string | undefined): string =>
-  value && /^\/(account|checkout)(\/[a-z]+)?$/.test(value) ? value : '/account';
+  value && /^\/(account|checkout|admin)(\/[a-z0-9-]+)*$/.test(value) ? value : '/account';

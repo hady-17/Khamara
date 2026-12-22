@@ -1,0 +1,84 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { parseCount, parsePrice, priceText, toSlug } from '../lib/forms';
+import * as admin from '../mocks/admin';
+import { placeGuestOrder } from '../mocks/orders';
+
+// The mock admin keeps its data in localStorage, which Node doesn't have.
+beforeEach(() => {
+  const store = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => void store.set(key, value),
+  });
+});
+
+const all = { page: 1, pageSize: 100 };
+const conflict = expect.objectContaining({ status: 409 }) as Error;
+
+describe('form values', () => {
+  it('reads prices as cents, in either kind of digits', () => {
+    expect(parsePrice('45.5')).toBe(4550);
+    expect(parsePrice('$19.99')).toBe(1999);
+    expect(parsePrice('٤٥٫٥')).toBe(4550);
+    for (const bad of ['', '-5', '1.999', 'abc']) expect(parsePrice(bad)).toBeNaN();
+    expect(parsePrice(priceText(8950))).toBe(8950);
+  });
+
+  it('reads whole numbers and makes web addresses', () => {
+    expect(parseCount('١٢')).toBe(12);
+    expect(parseCount('1.5')).toBeNaN();
+    expect(toSlug(' Rosé & Silk Abaya! ')).toBe('rose-silk-abaya');
+  });
+});
+
+describe('orders', () => {
+  it('moves one step at a time and records it', () => {
+    const order = admin.listOrders({ ...all, status: 'PENDING' }).data[0]!;
+    expect(() => admin.updateOrderStatus(order.id, { status: 'SHIPPED' })).toThrow(conflict);
+    const moved = admin.updateOrderStatus(order.id, { status: 'CONFIRMED', note: 'Called' });
+    expect(moved.events.at(-1)).toMatchObject({ toStatus: 'CONFIRMED', note: 'Called' });
+    expect(admin.getOrder(order.id).status).toBe('CONFIRMED');
+  });
+
+  it('stops counting an order in sales once it is cancelled', () => {
+    const total = () => admin.getDashboard().days.reduce((sum, d) => sum + d.sales, 0);
+    const before = total();
+    const order = admin.listOrders({ ...all, status: 'PENDING' }).data[0]!;
+    admin.cancelOrder(order.id, { reason: 'Changed their mind' });
+    expect(before - total()).toBe(order.total);
+  });
+
+  it('lists an order placed in the shop first', () => {
+    const variant = admin.listProducts(all).data[0]!;
+    const placed = placeGuestOrder(
+      {
+        sessionId: 's',
+        shippingZoneId: 'a0000000-0000-4000-8000-000000000001',
+        contact: { fullName: 'Guest', phone: '70 123 456' },
+        address: { line1: 'Bliss', city: 'Hamra', region: 'Beirut' },
+      },
+      [{ variantId: admin.getProduct(variant.id).variants[0]!.id, quantity: 1 }],
+    );
+    expect(admin.listOrders(all).data[0]?.orderNumber).toBe(placed.orderNumber);
+  });
+});
+
+describe('catalogue', () => {
+  it('refuses a web address that is taken, and saves nothing', () => {
+    const [first, second] = admin.listProducts(all).data;
+    expect(() => admin.updateProduct(first!.id, { slug: second!.slug })).toThrow(conflict);
+    expect(admin.getProduct(first!.id).slug).toBe(first!.slug);
+  });
+
+  it('only deletes empty categories', () => {
+    const [abayas] = admin.getCategories();
+    expect(() => admin.deleteCategory(abayas!.id)).toThrow(conflict);
+  });
+
+  it('never lets stock drop below what is held in carts', () => {
+    const held = admin.listInventory(all).data.find((i) => i.reservedQuantity > 0)!;
+    const change = (quantity: number) => admin.updateInventory(held.variantId, { quantity });
+    expect(() => change(0)).toThrow(conflict);
+    expect(change(held.reservedQuantity).availableQuantity).toBe(0);
+  });
+});

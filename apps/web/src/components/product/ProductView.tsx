@@ -5,14 +5,12 @@ import type { ProductDetail } from '@abaya/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
 import { Price } from '@/components/ui/Price';
+import { LOW_STOCK } from '@/lib/catalog';
 import { localName } from '@/lib/formatters';
 import { maxQuantity, useCartStore } from '@/stores/cartStore';
 import { useUiStore } from '@/stores/uiStore';
 import { ProductGallery } from './ProductGallery';
 import { VariantSelector } from './VariantSelector';
-
-/** At this many units or fewer, the page says how many are left. */
-const LOW_STOCK = 3;
 
 type Props = {
   product: ProductDetail;

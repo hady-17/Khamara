@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 
 /**
  * Loads data in the browser. `load` must keep the same identity between renders
- * (a module-level function), otherwise it would load again every time.
+ * (a module-level function, or useCallback), because a new one loads again. The old
+ * data stays until the new arrives.
  */
 export function useLoad<T>(load: () => Promise<T>) {
   const [data, setData] = useState<T>();

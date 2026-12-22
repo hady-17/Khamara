@@ -35,7 +35,7 @@ export function AuthForm({ mode, next }: Props) {
   const t = useTranslations('Auth');
   const router = useRouter();
   const user = useUser();
-  const { check, field } = useFormErrors();
+  const { check, clearOnInput, field } = useFormErrors();
   const [status, setStatus] = useState<'idle' | 'sending' | ReturnType<typeof errorKey>>('idle');
   const [showPassword, setShowPassword] = useState(false);
   const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
@@ -43,7 +43,9 @@ export function AuthForm({ mode, next }: Props) {
 
   // Covers signing in here, in another tab, and arriving already signed in.
   useEffect(() => {
-    if (user) router.replace(next);
+    // Someone who runs the store most likely came to do that.
+    const isStaff = !!user?.permissions.length;
+    if (user) router.replace(isStaff && next === '/account' ? '/admin' : next);
   }, [user, router, next]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -95,7 +97,12 @@ export function AuthForm({ mode, next }: Props) {
     <>
       <h1 className="text-4xl leading-snug">{isLogin ? t('signIn') : t('register')}</h1>
       <p className="mt-1">{isLogin ? t('signInText') : t('registerText')}</p>
-      <form onSubmit={(event) => void submit(event)} noValidate className="mt-7 space-y-5">
+      <form
+        onSubmit={(event) => void submit(event)}
+        noValidate
+        onInput={clearOnInput}
+        className="mt-7 space-y-5"
+      >
         {!isLogin && (
           <Input
             {...field('fullName')}

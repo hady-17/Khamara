@@ -1,10 +1,13 @@
 import {
+  ALL_PERMISSIONS,
+  adjustPointsSchema,
   checkoutSchema,
   createAddressSchema,
   loginSchema,
   registerSchema,
   updateProfileSchema,
   type Address,
+  type AdjustPointsInput,
   type AuthSession,
   type CheckoutInput,
   type CreateAddressInput,
@@ -21,6 +24,7 @@ import { ApiRequestError, type OrderLine } from '../lib/api';
 import { newId } from '../lib/utils';
 import { createOrder } from './index';
 import { products } from './products';
+import { daysAgo, load, nextOrderNumber, save } from './storage';
 
 // Pretend accounts, kept in this browser's localStorage. Passwords are never
 // checked or stored, so nobody's real password ends up here: any password opens
@@ -30,8 +34,7 @@ type Account = { profile: Profile; addresses: Address[]; orders: Order[]; loyalt
 
 const STORAGE_KEY = 'khamara-mock-accounts';
 const DEMO_EMAIL = 'demo@khamara.test';
-
-const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+const OWNER_EMAIL = 'owner@khamara.test';
 
 function newAccount(email: string, fullName: string): Account {
   return {
@@ -112,16 +115,34 @@ function demoAccount(): Account {
   return account;
 }
 
+/** The store's owner, who can open the admin. */
+function ownerAccount(): Account {
+  const account = newAccount(OWNER_EMAIL, 'Store Owner');
+  account.profile.permissions = [...ALL_PERMISSIONS];
+  return account;
+}
+
 function readAll(): Account[] {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved) return JSON.parse(saved) as Account[];
-  const accounts = [demoAccount()];
-  writeAll(accounts);
+  const accounts = load(STORAGE_KEY, () => [demoAccount()]);
+  // Added separately, for browsers that saved their accounts before there was an admin.
+  if (!accounts.some((a) => a.profile.email === OWNER_EMAIL)) {
+    accounts.push(ownerAccount());
+    writeAll(accounts);
+  }
   return accounts;
 }
 
-const writeAll = (accounts: Account[]) =>
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts));
+const writeAll = (accounts: Account[]) => save(STORAGE_KEY, accounts);
+
+/** Every account's orders, for the admin. */
+export const allAccountOrders = () =>
+  readAll().flatMap((a) => a.orders.map((order) => ({ order, email: a.profile.email })));
+
+/** Replaces an order on whichever account it belongs to. */
+export const replaceAccountOrder = (order: Order) =>
+  writeAll(
+    readAll().map((a) => ({ ...a, orders: a.orders.map((o) => (o.id === order.id ? order : o)) })),
+  );
 
 /** Runs `change` on one account and saves the result. */
 function withAccount<T>(userId: string, change: (account: Account) => T): T {
@@ -191,6 +212,68 @@ export const getOrders = (userId: string) => withAccount(userId, (a) => a.orders
 
 export const getLoyaltyCard = (userId: string) => withAccount(userId, (a) => a.loyalty);
 
+// ---------- Admin: customer listing ----------
+
+export type CustomerSummary = {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  orderCount: number;
+  /** Total cents spent (cancelled and returned orders excluded). */
+  totalSpent: number;
+  pointsBalance: number;
+};
+
+export function listCustomerSummaries(q?: string): CustomerSummary[] {
+  const countable: OrderStatus[] = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED'];
+  return readAll()
+    .filter((a) => a.profile.email !== OWNER_EMAIL)
+    .map((a) => ({
+      id: a.profile.id,
+      fullName: a.profile.fullName,
+      email: a.profile.email ?? '',
+      phone: a.profile.phone,
+      orderCount: a.orders.length,
+      totalSpent: a.orders
+        .filter((o) => countable.includes(o.status))
+        .reduce((sum, o) => sum + o.total, 0),
+      pointsBalance: a.loyalty.pointsBalance,
+    }))
+    .filter(
+      (c) =>
+        !q ||
+        [c.fullName, c.email, c.phone ?? ''].join(' ').toLowerCase().includes(q.toLowerCase()),
+    );
+}
+
+export type CustomerDetail = { profile: Profile; orders: Order[]; loyalty: LoyaltyCard };
+
+export function getCustomerDetail(userId: string): CustomerDetail {
+  const accounts = readAll();
+  const account = accounts.find((a) => a.profile.id === userId);
+  if (!account) throw new ApiRequestError(404, 'NOT_FOUND', 'Customer not found');
+  return { profile: account.profile, orders: account.orders, loyalty: account.loyalty };
+}
+
+export function adjustCustomerPoints(userId: string, input: AdjustPointsInput): LoyaltyCard {
+  const { points, note } = adjustPointsSchema.parse(input);
+  return withAccount(userId, (account) => {
+    account.loyalty.pointsBalance += points;
+    account.loyalty.transactions = [
+      {
+        id: newId(),
+        points,
+        type: 'MANUAL',
+        note,
+        createdAt: new Date().toISOString(),
+      },
+      ...account.loyalty.transactions,
+    ];
+    return account.loyalty;
+  });
+}
+
 export const placeOrder = (userId: string, input: CheckoutInput, lines: OrderLine[]): Order =>
   withAccount(userId, (account) => {
     const parsed = checkoutSchema.parse(input);
@@ -207,7 +290,7 @@ export const placeOrder = (userId: string, input: CheckoutInput, lines: OrderLin
         { shippingZoneId, notes, sessionId: userId, address, contact: { fullName, phone } },
         lines,
       ),
-      orderNumber: String(10050 + account.orders.length),
+      orderNumber: nextOrderNumber(),
     };
     account.orders = [order, ...account.orders];
     return order;

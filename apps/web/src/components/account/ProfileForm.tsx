@@ -12,7 +12,7 @@ import { fieldText } from '@/lib/forms';
 export function ProfileForm({ user }: { user: Profile }) {
   const t = useTranslations('Account');
   const tForms = useTranslations('Forms');
-  const { check, field } = useFormErrors();
+  const { check, clearOnInput, field } = useFormErrors();
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -43,6 +43,7 @@ export function ProfileForm({ user }: { user: Profile }) {
       onSubmit={(event) => void submit(event)}
       onChange={() => status === 'saved' && setStatus('idle')}
       noValidate
+      onInput={clearOnInput}
       className="space-y-5"
     >
       <div>
