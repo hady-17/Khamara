@@ -16,6 +16,8 @@ export * from './schemas/shipping.schema';
 export * from './schemas/order.schema';
 export * from './schemas/loyalty.schema';
 export * from './schemas/customer.schema';
+export * from './schemas/settings.schema';
+export * from './schemas/audit.schema';
 
 // Types
 export * from './types/api.types';
@@ -24,3 +26,4 @@ export type * from './types/inventory.types';
 export type * from './types/cart.types';
 export type * from './types/order.types';
 export type * from './types/user.types';
+export type * from './types/store.types';

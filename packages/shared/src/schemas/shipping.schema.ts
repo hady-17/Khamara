@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { LEBANON_REGIONS } from '../types/enums';
-import { idSchema, moneySchema, patchOf, textSchema } from './common.schema';
+import { idSchema, moneySchema, patchOf, sortOrderSchema, textSchema } from './common.schema';
 
 export const shippingZoneSchema = z.object({
   id: idSchema,
@@ -20,4 +20,14 @@ export const createShippingZoneSchema = z.object({
   fee: moneySchema,
   estDays: z.int().min(0).max(60),
 });
-export const updateShippingZoneSchema = patchOf(createShippingZoneSchema);
+
+/** What the admin sees: a zone customers can't order to is still listed. */
+export const adminShippingZoneSchema = shippingZoneSchema.extend({
+  isActive: z.boolean(),
+  sortOrder: sortOrderSchema,
+});
+
+/** PATCH /api/admin/shipping-zones/:id */
+export const updateShippingZoneSchema = patchOf(
+  createShippingZoneSchema.extend({ isActive: z.boolean(), sortOrder: sortOrderSchema }),
+);

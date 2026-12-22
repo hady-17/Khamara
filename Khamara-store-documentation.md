@@ -800,7 +800,10 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `DELETE` | `/api/admin/orders/:id/items/:itemId` | Remove an item (PIN, in the body). The last item can't be removed (`LAST_ITEM`): cancel the order |
 | `PATCH` | `/api/admin/orders/:id/status` | Update order status |
 | `POST` | `/api/admin/orders/:id/cancel` | Cancel order and return its items to stock (once only) |
-| `CRUD` | `/api/admin/shipping-zones` | Shipping zone config |
+| `GET` | `/api/admin/shipping-zones` | Every zone, switched-off ones too, with `isActive` and `sortOrder` (`shipping:read`) |
+| `POST` | `/api/admin/shipping-zones` | Add a zone, put last in the list (`shipping:write`) |
+| `PATCH` | `/api/admin/shipping-zones/:id` | Change fee, regions, name, days, `isActive`, `sortOrder`. The last active zone can't be switched off (`LAST_ZONE`) |
+| `DELETE` | `/api/admin/shipping-zones/:id` | 204. Refused if orders used the zone (`ZONE_IN_USE`: switch it off instead) or it is the last active one |
 | `GET` | `/api/admin/inventory` | Inventory overview |
 | `PATCH` | `/api/admin/inventory/:variantId` | Update stock |
 | `GET` | `/api/admin/customers` | Customer list (`?q=` matches name, email, phone; up to 200). Customers are accounts without a role |
@@ -809,10 +812,11 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `GET` | `/api/admin/returns?orderId=` | Returns of one order (`returns:read`) |
 | `POST` | `/api/admin/returns` | Log a return for one order item (`returns:write`, no PIN). Only `DELIVERED` orders; `RETURN_TOO_MANY` if it exceeds what's left to return (rejected returns don't count) |
 | `PATCH` | `/api/admin/returns/:id` | Move a return along (`returns:write`). `APPROVED` and `REFUNDED` need the PIN; `REFUNDED` needs `refundAmount` (at most unit price × quantity), puts the units back in stock, and moves the order to `RETURNED` when every item is back |
-| `GET` | `/api/admin/audit-log` | Audit trail |
+| `GET` | `/api/admin/audit-log` | Audit trail, newest first (`audit:read`). Filters: `entity`, `entityId`, `adminId`, `action` (start of it, e.g. `order.`), `from`, `to`; `page`, `pageSize`. Read-only: entries are written by the changes themselves |
 | `CRUD` | `/api/admin/roles` | Role group management |
 | `CRUD` | `/api/admin/users` | Admin user management |
-| `PATCH` | `/api/admin/settings` | Store configuration |
+| `GET` | `/api/admin/settings` | Store name, cart hold minutes (1-1440), loyalty points per USD (0 turns earning off), default language (`settings:read`) |
+| `PATCH` | `/api/admin/settings` | Change any of them (`settings:write`). Cart holds and point earning read them on every use, so a change applies at once; the old and new values go to the audit log |
 | `PUT` | `/api/admin/pin` | Set the signed-in admin's PIN (204). Changing it needs `currentPin`. Only accounts with a role |
 
 **Admin products and categories** (built; `products:*` and `categories:*` permissions):
@@ -1520,6 +1524,15 @@ router → controller → service → validator
 ---
 
 ## Changelog
+
+### Shipping zones, settings and audit log — December 23, 2026
+
+| Change | Reason |
+|--------|--------|
+| Added `modules/shipping/shipping.admin.*`, `modules/settings/`, `modules/audit/` and their shared schemas | The store couldn't change delivery fees, cart hold time or points earning, or read what admins did, without the database |
+| `updateShippingZoneSchema` now includes `isActive` and `sortOrder` | A zone can be switched off without deleting it |
+| The last active zone can't be switched off or deleted; switching is done under a lock | Checkout needs somewhere to deliver to, and two admins switching off "the other one" at once would leave none |
+| Zones that orders used can't be deleted | The orders keep pointing at them |
 
 ### Address and profile routes — December 23, 2026
 
