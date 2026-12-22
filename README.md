@@ -4,6 +4,8 @@ A bilingual (Arabic and English) online store for abayas in Lebanon, built as a 
 
 The full spec, including API routes, data model and conventions, is in [Khamara-store-documentation.md](Khamara-store-documentation.md).
 
+Developer documentation for the storefront, API, shared package, admin dashboard and setup is in [docs/](docs/README.md).
+
 ## Status
 
 | Part                                                  | State           |
