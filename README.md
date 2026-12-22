@@ -14,7 +14,8 @@ The full spec, including API routes, data model and conventions, is in [Khamara-
 | Cart API, with timed stock holds and guest carts      | Done            |
 | Storefront                                            | In progress     |
 | Checkout (COD, guest and customer)                    | Done            |
-| Orders, loyalty                                       | API not started |
+| Orders and admin dashboard                            | Done            |
+| Loyalty                                               | API not started |
 | Password reset, phone codes, Google and Apple sign-in | API not started |
 
 ## Getting started

@@ -779,21 +779,22 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `POST` | `/api/account/addresses` | Add address |
 | `PATCH` | `/api/account/addresses/:id` | Update address |
 | `DELETE` | `/api/account/addresses/:id` | Delete address |
-| `GET` | `/api/account/orders` | Order history |
-| `GET` | `/api/account/orders/:id` | Order detail |
+| `GET` | `/api/account/orders` | Order history (paginated, newest first) |
+| `GET` | `/api/account/orders/:id` | Order detail (404 for another customer's order) |
 | `GET` | `/api/account/loyalty` | Loyalty card & points history |
 
 ### Admin Routes (Authenticated + RBAC)
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/admin/dashboard` | Stats overview |
+| `GET` | `/api/admin/dashboard` | Last 30 days of sales by UTC day, previous 30 days' sales, order counts per status, 10 recent orders (needs `dashboard:read`) |
 | `CRUD` | `/api/admin/products` | Product management |
 | `CRUD` | `/api/admin/categories` | Category management |
 | `CRUD` | `/api/admin/bundles` | Bundle management |
-| `GET` | `/api/admin/orders` | All orders |
+| `GET` | `/api/admin/orders` | All orders (`?page&pageSize&status&q`; `q` matches order number, email, name) |
+| `GET` | `/api/admin/orders/:id` | Order detail with email, cancel reason and status history |
 | `PATCH` | `/api/admin/orders/:id/status` | Update order status |
-| `POST` | `/api/admin/orders/:id/cancel` | Cancel order |
+| `POST` | `/api/admin/orders/:id/cancel` | Cancel order and return its items to stock (once only) |
 | `CRUD` | `/api/admin/shipping-zones` | Shipping zone config |
 | `GET` | `/api/admin/inventory` | Inventory overview |
 | `PATCH` | `/api/admin/inventory/:variantId` | Update stock |
@@ -1502,6 +1503,15 @@ router → controller → service → validator
 ---
 
 ## Changelog
+
+### Orders API — December 22, 2026
+
+| Change | Reason |
+|--------|--------|
+| Added `modules/order/` (customer, admin and dashboard routes) | Order history, status changes, cancellation and the admin dashboard |
+| `AdminOrder` (order + email, cancel reason, status history) and `Dashboard` shared types | Admin screens need more than the customer's view |
+| Cancelling restocks every line with a variant, inside the same transaction as the status change and audit entry | Stock must never be lost or doubled; a second cancel returns `ORDER_NOT_CANCELLABLE` |
+| Same-status updates return `NO_CHANGE` (409) | Avoids empty history entries |
 
 ### 1.1.0 — December 16, 2026
 
