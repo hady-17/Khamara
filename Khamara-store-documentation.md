@@ -813,8 +813,14 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `POST` | `/api/admin/returns` | Log a return for one order item (`returns:write`, no PIN). Only `DELIVERED` orders; `RETURN_TOO_MANY` if it exceeds what's left to return (rejected returns don't count) |
 | `PATCH` | `/api/admin/returns/:id` | Move a return along (`returns:write`). `APPROVED` and `REFUNDED` need the PIN; `REFUNDED` needs `refundAmount` (at most unit price × quantity), puts the units back in stock, and moves the order to `RETURNED` when every item is back |
 | `GET` | `/api/admin/audit-log` | Audit trail, newest first (`audit:read`). Filters: `entity`, `entityId`, `adminId`, `action` (start of it, e.g. `order.`), `from`, `to`; `page`, `pageSize`. Read-only: entries are written by the changes themselves |
-| `CRUD` | `/api/admin/roles` | Role group management |
-| `CRUD` | `/api/admin/users` | Admin user management |
+| `GET` | `/api/admin/roles` | Roles with their permissions and how many accounts have each (`roles:read`) |
+| `POST` | `/api/admin/roles` | Create a role: `{ name, permissions, pin }` (`roles:write`) |
+| `PATCH` | `/api/admin/roles/:id` | Rename it or change its permissions (PIN). The built-in Owner role is fixed (`ROLE_LOCKED`) |
+| `DELETE` | `/api/admin/roles/:id` | 204, PIN in the body. Refused while accounts have it (`ROLE_IN_USE`) |
+| `GET` | `/api/admin/users` | Admin accounts: everyone who has a role (`users:read`) |
+| `POST` | `/api/admin/users` | Give a role to an account by email: `{ email, roleId, pin }` (`users:write`). They must have signed up; a confirmed Supabase login that never opened the store is given a store account. `ALREADY_STAFF` if they have a role |
+| `PATCH` | `/api/admin/users/:id` | Change the role or switch the account off (PIN). Takes effect on their next request |
+| `DELETE` | `/api/admin/users/:id` | Takes the role away (PIN, in the body): an ordinary customer again, and their PIN is cleared |
 | `GET` | `/api/admin/settings` | Store name, cart hold minutes (1-1440), loyalty points per USD (0 turns earning off), default language (`settings:read`) |
 | `PATCH` | `/api/admin/settings` | Change any of them (`settings:write`). Cart holds and point earning read them on every use, so a change applies at once; the old and new values go to the audit log |
 | `PUT` | `/api/admin/pin` | Set the signed-in admin's PIN (204). Changing it needs `currentPin`. Only accounts with a role |
@@ -897,6 +903,9 @@ Sensitive operations require a 4-6 digit admin PIN:
 
 - **Loyalty point manual adjustments** — prevents unauthorized point grants
 - **Return approvals / refunds** — approving or refunding a return (rejecting doesn't need the PIN)
+- **Order edits** — changing or removing an item on an order
+- **Roles and admin accounts** — every change: creating, changing or deleting a role, and giving, changing or taking away an account's role
+- **What an admin can hand out:** only permissions they hold themselves (`CANNOT_GRANT`), and they can only manage accounts and roles whose permissions they hold. You can't change your own account (`SELF_CHANGE`), and the store always keeps one active Owner (`LAST_OWNER`)
 - PIN is hashed with **scrypt** (`salt:hash`, Node's built-in `crypto`, no extra package) in the `User.pin_hash` column. Set it with `npm run pin:set -w apps/api -- admin@example.com 1234`
 - 5 wrong PINs lock that admin out for 15 minutes (kept in memory, per API process)
 - Sent in request body, verified server-side before processing
@@ -1524,6 +1533,15 @@ router → controller → service → validator
 ---
 
 ## Changelog
+
+### Roles and admin accounts — December 23, 2026
+
+| Change | Reason |
+|--------|--------|
+| Added `modules/role/` and `modules/staff/` (`/api/admin/roles`, `/api/admin/users`) and `staff.schema.ts` | The only way to make an admin was the `db:make-owner` command; now an Owner can create roles and give them out |
+| Admins can only grant or manage permissions they hold | Otherwise anyone who may edit roles could give themselves, or a friend, everything |
+| The store keeps one active Owner (checked under a lock); you can't change your own account; the Owner role is fixed | A mistake or a stolen session can't lock everyone out, or remove the one role that can fix things |
+| Every change needs the admin's PIN and is audited | These are the most sensitive actions in the API |
 
 ### Shipping zones, settings and audit log — December 23, 2026
 

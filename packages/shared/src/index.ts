@@ -18,6 +18,7 @@ export * from './schemas/loyalty.schema';
 export * from './schemas/customer.schema';
 export * from './schemas/settings.schema';
 export * from './schemas/audit.schema';
+export * from './schemas/staff.schema';
 
 // Types
 export * from './types/api.types';
