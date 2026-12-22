@@ -14,6 +14,7 @@ import type {
   addressSchema,
   createAddressSchema,
   profileSchema,
+  setPinSchema,
   updateAddressSchema,
   updateProfileSchema,
 } from '../schemas/user.schema';
@@ -35,3 +36,4 @@ export type RefreshInput = z.input<typeof refreshSchema>;
 
 export type CustomerSummary = z.infer<typeof customerSummarySchema>;
 export type CustomerDetail = z.infer<typeof customerDetailSchema>;
+export type SetPinInput = z.input<typeof setPinSchema>;

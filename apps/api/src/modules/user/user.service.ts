@@ -57,3 +57,18 @@ export async function getProfile(id: string): Promise<Profile> {
   if (!user) throw HttpError.notFound();
   return toProfile(user);
 }
+
+export async function updateProfile(
+  id: string,
+  input: { fullName?: string; phone?: string; preferredLocale?: 'ar' | 'en' },
+): Promise<Profile> {
+  try {
+    await prisma.user.update({ where: { id }, data: input });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      throw HttpError.conflict('That phone number belongs to another account');
+    }
+    throw err;
+  }
+  return getProfile(id);
+}

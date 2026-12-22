@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { LEBANON_REGIONS } from '../types/enums';
-import { idSchema, lebanesePhoneSchema, localeSchema, patchOf, textSchema } from './common.schema';
+import {
+  idSchema,
+  lebanesePhoneSchema,
+  localeSchema,
+  patchOf,
+  pinSchema,
+  textSchema,
+} from './common.schema';
 
 export const addressSchema = z.object({
   id: idSchema,
@@ -41,4 +48,10 @@ export const updateProfileSchema = z.object({
   fullName: textSchema(120).optional(),
   phone: lebanesePhoneSchema.optional(),
   preferredLocale: localeSchema.optional(),
+});
+
+/** PUT /api/admin/pin: sets the signed-in admin's PIN. Changing an existing PIN needs the current one. */
+export const setPinSchema = z.object({
+  pin: pinSchema,
+  currentPin: pinSchema.optional(),
 });

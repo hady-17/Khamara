@@ -776,11 +776,11 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/api/account/profile` | Get profile |
-| `PATCH` | `/api/account/profile` | Update profile |
-| `GET` | `/api/account/addresses` | List addresses |
-| `POST` | `/api/account/addresses` | Add address |
-| `PATCH` | `/api/account/addresses/:id` | Update address |
-| `DELETE` | `/api/account/addresses/:id` | Delete address |
+| `PATCH` | `/api/account/profile` | Change name, phone (stored as `+961…`) or language; only what's sent changes. 409 if the phone belongs to another account |
+| `GET` | `/api/account/addresses` | List addresses, the default first |
+| `POST` | `/api/account/addresses` | Add address. The first one is the default; up to 20 (`TOO_MANY_ADDRESSES`) |
+| `PATCH` | `/api/account/addresses/:id` | Update address. `isDefault: true` moves the default here; it can't be unset, only moved |
+| `DELETE` | `/api/account/addresses/:id` | Delete address (204). Deleting the default makes the oldest remaining one the default. Someone else's address is a 404 |
 | `GET` | `/api/account/orders` | Order history (paginated, newest first) |
 | `GET` | `/api/account/orders/:id` | Order detail (404 for another customer's order) |
 | `GET` | `/api/account/loyalty` | Loyalty card & last 100 transactions. The card is created the first time it's asked for |
@@ -813,6 +813,7 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `CRUD` | `/api/admin/roles` | Role group management |
 | `CRUD` | `/api/admin/users` | Admin user management |
 | `PATCH` | `/api/admin/settings` | Store configuration |
+| `PUT` | `/api/admin/pin` | Set the signed-in admin's PIN (204). Changing it needs `currentPin`. Only accounts with a role |
 
 **Admin products and categories** (built; `products:*` and `categories:*` permissions):
 
@@ -1519,6 +1520,15 @@ router → controller → service → validator
 ---
 
 ## Changelog
+
+### Address and profile routes — December 23, 2026
+
+| Change | Reason |
+|--------|--------|
+| Added `PATCH /api/account/profile` and `GET`/`POST`/`PATCH`/`DELETE /api/account/addresses` | The account pages saved to the browser only |
+| Changes to one customer's addresses lock that customer's row | Two requests at once can't leave two defaults, or none |
+| At most 20 addresses per customer | A signed-in account can't fill the table |
+| Added `PUT /api/admin/pin` (`modules/admin/pin.*`) | The admin security page called it, but the API had no such route. The PIN is stored hashed and never written to the audit log |
 
 ### Password reset — December 23, 2026
 
