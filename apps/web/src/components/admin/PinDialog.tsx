@@ -64,6 +64,7 @@ export function PinDialog({ title, description, onConfirm, onClose }: Props) {
             label={t('label')}
             type="password"
             inputMode="numeric"
+            autoComplete="off"
             maxLength={6}
             autoFocus
             required
