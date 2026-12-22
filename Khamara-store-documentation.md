@@ -726,6 +726,8 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 |--------|------|-------------|
 | `POST` | `/api/auth/register` | Email/password registration |
 | `POST` | `/api/auth/login` | Email/password login |
+| `POST` | `/api/auth/forgot-password` | Email a reset link: `{ email, locale? }`. Always 204, so it doesn't reveal who has an account |
+| `POST` | `/api/auth/reset-password` | `{ tokenHash, password }` from the link. Returns a new session; every other session is ended. `INVALID_RESET_LINK` if the link is used up or expired |
 | `POST` | `/api/auth/otp/send` | Send phone OTP via Twilio |
 | `POST` | `/api/auth/otp/verify` | Verify phone OTP |
 | `POST` | `/api/auth/social` | Social login callback handler |
@@ -864,6 +866,14 @@ Changes to a product, variant or image return the whole updated product. A produ
 | Register | Returns `{ session: null }` until the email is confirmed. The answer is the same for an email that's already registered |
 | Logout | Ends that session; its access token keeps working until it expires (1 hour by default in Supabase) |
 | Error codes | `INVALID_CREDENTIALS`, `EMAIL_NOT_CONFIRMED`, `ACCOUNT_DISABLED`, `WEAK_PASSWORD`, `UNAUTHORIZED`, `TOO_MANY_REQUESTS` |
+
+**Password reset** (needs one setting in Supabase, or the link won't work):
+
+1. Authentication → URL Configuration → Redirect URLs: add `<NEXT_PUBLIC_APP_URL>/ar/auth/reset-password` and `<NEXT_PUBLIC_APP_URL>/en/auth/reset-password` (a wildcard like `<NEXT_PUBLIC_APP_URL>/**` also works).
+2. Authentication → Email Templates → *Reset Password*: make the link `<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}">Reset password</a>`. The default template links through Supabase and puts the session in the address, which the API can't use.
+3. The API reads `NEXT_PUBLIC_APP_URL` (the same variable the web app uses) to build the link.
+
+The customer asks for the link on `/auth/forgot-password` and chooses the password on `/auth/reset-password?token_hash=…`. The API checks the code with Supabase (`verifyOtp`, type `recovery`), sets the password, ends all of the account's sessions, and signs them in again. A reset link works once.
 
 **First admin:** create the user in Supabase (Authentication → Users → Add user, with auto-confirm), then run `npm run db:make-owner -- you@example.com`. There is no API route that can do this.
 
@@ -1509,6 +1519,15 @@ router → controller → service → validator
 ---
 
 ## Changelog
+
+### Password reset — December 23, 2026
+
+| Change | Reason |
+|--------|--------|
+| Added `POST /api/auth/forgot-password` and `/reset-password`, and the `/auth/forgot-password` and `/auth/reset-password` pages | Customers who forget their password can get back in |
+| The reset step uses the emailed `token_hash` (`verifyOtp`), not the session Supabase's default link puts in the address | Only the real email carries the code, so a stolen ordinary access token can't be used to set a password; needs the email template change in §8 |
+| A reset ends every session of the account | Whoever else was signed in (a stolen device, say) is signed out |
+| The API now reads `NEXT_PUBLIC_APP_URL` | To build the link in the email |
 
 ### Order editing — December 22, 2026
 

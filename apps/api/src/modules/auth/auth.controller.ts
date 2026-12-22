@@ -2,9 +2,11 @@ import type {
   ApiSuccess,
   AuthSession,
   RegisterResult,
+  forgotPasswordSchema,
   loginSchema,
   refreshSchema,
   registerSchema,
+  resetPasswordSchema,
 } from '@abaya/shared';
 import type { RequestHandler } from 'express';
 import { verifyAccessToken } from '../../lib/access-token';
@@ -33,4 +35,14 @@ export const logout: RequestHandler = async (req, res) => {
   await verifyAccessToken(token);
   await authService.logout(token);
   res.status(204).end();
+};
+
+export const forgotPassword: RequestHandler = async (req, res) => {
+  await authService.forgotPassword(validated<typeof forgotPasswordSchema>(req, 'body'));
+  res.status(204).end();
+};
+
+export const resetPassword: RequestHandler = async (req, res) => {
+  const data = await authService.resetPassword(validated<typeof resetPasswordSchema>(req, 'body'));
+  res.json({ data } satisfies ApiSuccess<AuthSession>);
 };

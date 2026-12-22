@@ -14,6 +14,11 @@ const envSchema = z.object({
     .string()
     .default('http://localhost:3000')
     .transform((v) => v.split(',').map((o) => o.trim())),
+  /** The storefront's address: password reset emails link back to it. */
+  NEXT_PUBLIC_APP_URL: z
+    .url()
+    .default('http://localhost:3000')
+    .transform((v) => v.replace(/\/+$/, '')),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
 
   DATABASE_URL: z.url(),

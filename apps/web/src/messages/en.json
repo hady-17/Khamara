@@ -196,6 +196,20 @@
     "haveAccount": "Already have an account?",
     "confirmTitle": "Check your email",
     "confirmText": "If <address></address> is new to us, we’ve sent it a link to confirm the account. Open it, then sign in. If you already have an account, just sign in.",
+    "forgotPassword": "Forgot your password?",
+    "forgotTitle": "Reset your password",
+    "forgotText": "Enter your email and we’ll send you a link to choose a new one.",
+    "sendLink": "Send the link",
+    "sentTitle": "Check your email",
+    "sentText": "If <address></address> has an account, we’ve sent it a link to choose a new password. It works once, for a short while.",
+    "backToSignIn": "Back to sign in",
+    "resetTitle": "Choose a new password",
+    "resetText": "You’ll be signed in once it’s saved, and signed out everywhere else.",
+    "newPassword": "New password",
+    "setPassword": "Save the password",
+    "invalidLinkTitle": "This link doesn’t work",
+    "invalidLinkText": "Reset links work once, for a short while. Ask for a new one.",
+    "requestNewLink": "Send me a new link",
     "errors": {
       "INVALID_CREDENTIALS": "That email and password don’t match an account.",
       "EMAIL_NOT_CONFIRMED": "Confirm your email first, using the link we sent you.",
@@ -204,7 +218,9 @@
       "EMAIL_TAKEN": "This email already has an account. Sign in instead.",
       "SIGNUP_DISABLED": "New accounts are closed right now.",
       "TOO_MANY_REQUESTS": "Too many attempts. Wait a few minutes and try again.",
-      "unknown": "We couldn’t reach the store. Try again in a moment."
+      "unknown": "We couldn’t reach the store. Try again in a moment.",
+      "INVALID_RESET_LINK": "This link has expired or was already used.",
+      "SAME_PASSWORD": "Choose a password you haven’t used before."
     }
   },
   "Account": {

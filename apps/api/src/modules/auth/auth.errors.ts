@@ -13,6 +13,10 @@ export function toHttpError(err: unknown): unknown {
       return new HttpError(403, 'ACCOUNT_DISABLED', 'This account is disabled');
     case 'weak_password':
       return new HttpError(400, 'WEAK_PASSWORD', err.message);
+    case 'otp_expired':
+      return new HttpError(400, 'INVALID_RESET_LINK', 'This reset link is invalid or has expired');
+    case 'same_password':
+      return new HttpError(400, 'SAME_PASSWORD', 'Choose a password you have not used before');
     case 'email_address_invalid':
     case 'validation_failed':
       return HttpError.badRequest(err.message);

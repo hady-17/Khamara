@@ -2,7 +2,13 @@ import { Router } from 'express';
 import { authLimiter, loginLimiter } from '../../config/rate-limit';
 import { validate } from '../../middleware/validate';
 import * as controller from './auth.controller';
-import { loginSchemas, refreshSchemas, registerSchemas } from './auth.validator';
+import {
+  forgotPasswordSchemas,
+  loginSchemas,
+  refreshSchemas,
+  registerSchemas,
+  resetPasswordSchemas,
+} from './auth.validator';
 
 export const authRouter = Router();
 
@@ -14,5 +20,17 @@ authRouter.use((_req, res, next) => {
 
 authRouter.post('/register', authLimiter, validate(registerSchemas), controller.register);
 authRouter.post('/login', loginLimiter, validate(loginSchemas), controller.login);
+authRouter.post(
+  '/forgot-password',
+  authLimiter,
+  validate(forgotPasswordSchemas),
+  controller.forgotPassword,
+);
+authRouter.post(
+  '/reset-password',
+  authLimiter,
+  validate(resetPasswordSchemas),
+  controller.resetPassword,
+);
 authRouter.post('/refresh', validate(refreshSchemas), controller.refresh);
 authRouter.post('/logout', controller.logout);

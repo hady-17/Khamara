@@ -5,6 +5,7 @@ import {
   createAddressSchema,
   loginSchema,
   registerSchema,
+  resetPasswordSchema,
   updateProfileSchema,
   type Address,
   type AdjustPointsInput,
@@ -165,6 +166,20 @@ export function login(input: LoginInput): AuthSession {
   const { email } = loginSchema.parse(input);
   const account = readAll().find((a) => a.profile.email === email);
   if (!account) throw new ApiRequestError(401, 'INVALID_CREDENTIALS', 'Wrong email or password');
+  return sessionFor(account);
+}
+
+/** The mock reset link carries the code "mock" and opens the demo account. */
+export function resetPassword(input: { tokenHash: string; password: string }): AuthSession {
+  const { tokenHash } = resetPasswordSchema.parse(input);
+  const account = readAll().find((a) => a.profile.email === DEMO_EMAIL);
+  if (tokenHash !== 'mock' || !account) {
+    throw new ApiRequestError(
+      400,
+      'INVALID_RESET_LINK',
+      'This reset link is invalid or has expired',
+    );
+  }
   return sessionFor(account);
 }
 

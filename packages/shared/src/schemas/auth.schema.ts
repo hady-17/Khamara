@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { AUTH } from '../constants/config';
-import { emailSchema, lebanesePhoneSchema, textSchema, timestampSchema } from './common.schema';
+import {
+  emailSchema,
+  lebanesePhoneSchema,
+  localeSchema,
+  textSchema,
+  timestampSchema,
+} from './common.schema';
 import { profileSchema } from './user.schema';
 
 const passwordSchema = z.string().min(AUTH.passwordMinLength).max(AUTH.passwordMaxLength);
@@ -15,6 +21,18 @@ export const loginSchema = z.object({
   email: emailSchema,
   // Don't enforce min length on login: just check it's present.
   password: z.string().min(1).max(AUTH.passwordMaxLength),
+});
+
+/** POST /api/auth/forgot-password. The link in the email opens the store in this language. */
+export const forgotPasswordSchema = z.object({
+  email: emailSchema,
+  locale: localeSchema.optional(),
+});
+
+/** POST /api/auth/reset-password. tokenHash comes from the link in the reset email. */
+export const resetPasswordSchema = z.object({
+  tokenHash: z.string().min(1).max(512),
+  password: passwordSchema,
 });
 
 export const otpSendSchema = z.object({

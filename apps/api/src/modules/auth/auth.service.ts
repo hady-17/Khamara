@@ -1,6 +1,14 @@
-import type { AuthSession, RegisterResult, loginSchema, registerSchema } from '@abaya/shared';
+import type {
+  AuthSession,
+  RegisterResult,
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from '@abaya/shared';
 import { AuthSessionMissingError, type Session } from '@supabase/supabase-js';
 import type { z } from 'zod';
+import { env } from '../../config/env';
 import { HttpError } from '../../lib/http-error';
 import { createSupabase } from '../../lib/supabase';
 import { loadUser } from '../user/user.service';
@@ -47,6 +55,44 @@ export async function logout(accessToken: string): Promise<void> {
   if (!error || error instanceof AuthSessionMissingError) return;
   const mapped = toHttpError(error);
   if (!(mapped instanceof HttpError && mapped.status === 401)) throw mapped;
+}
+
+/**
+ * Sends the reset email. Supabase answers the same way for an email that has no
+ * account, so this doesn't reveal who has one.
+ */
+export async function forgotPassword({
+  email,
+  locale = 'ar',
+}: z.infer<typeof forgotPasswordSchema>): Promise<void> {
+  const redirectTo = `${env.NEXT_PUBLIC_APP_URL}/${locale}/auth/reset-password`;
+  const { error } = await createSupabase().auth.resetPasswordForEmail(email, { redirectTo });
+  if (error) throw toHttpError(error);
+}
+
+/**
+ * Sets a new password with the code from the reset email, ends every session the
+ * account had (whoever else was signed in), and signs the customer in again.
+ */
+export async function resetPassword({
+  tokenHash,
+  password,
+}: z.infer<typeof resetPasswordSchema>): Promise<AuthSession> {
+  const supabase = createSupabase();
+  const { data, error } = await supabase.auth.verifyOtp({
+    token_hash: tokenHash,
+    type: 'recovery',
+  });
+  if (error || !data.user?.email || !data.session) {
+    if (error?.status === 429) throw toHttpError(error);
+    // Used, expired or made up: the customer can only ask for a new link.
+    throw new HttpError(400, 'INVALID_RESET_LINK', 'This reset link is invalid or has expired');
+  }
+
+  const updated = await supabase.auth.admin.updateUserById(data.user.id, { password });
+  if (updated.error) throw toHttpError(updated.error);
+  await supabase.auth.admin.signOut(data.session.access_token, 'global');
+  return login({ email: data.user.email, password });
 }
 
 async function toAuthSession(session: Session): Promise<AuthSession> {

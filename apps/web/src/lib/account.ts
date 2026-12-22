@@ -39,6 +39,21 @@ export async function signUp(input: RegisterInput): Promise<'signed-in' | 'confi
   return 'signed-in';
 }
 
+/** Asks for a reset email. The answer is the same whether or not the address has an account. */
+export async function requestPasswordReset(email: string, locale: string): Promise<void> {
+  if (USE_MOCK) return;
+  await request('/auth/forgot-password', post({ email, locale }));
+}
+
+/** Sets the new password with the code from the email, and signs in with it. */
+export async function resetPassword(tokenHash: string, password: string): Promise<void> {
+  if (USE_MOCK) return setSession((await mocks()).resetPassword({ tokenHash, password }));
+  setSession(
+    (await request<ApiSuccess<AuthSession>>('/auth/reset-password', post({ tokenHash, password })))
+      .data,
+  );
+}
+
 /** Always signs out here, even if the server can't be told. */
 export async function signOut(): Promise<void> {
   const session = getSession();

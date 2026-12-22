@@ -141,6 +141,13 @@ export function AuthForm({ mode, next }: Props) {
             {showPassword ? t('hide') : t('show')}
           </button>
         </div>
+        {isLogin && (
+          <p className="text-end">
+            <Link href="/auth/forgot-password" className={linkClass}>
+              {t('forgotPassword')}
+            </Link>
+          </p>
+        )}
         <p role="alert" className="font-medium text-burgundy empty:hidden">
           {status !== 'idle' && status !== 'sending' && t(`errors.${status}`)}
         </p>

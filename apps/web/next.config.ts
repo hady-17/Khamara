@@ -23,9 +23,10 @@ const isProd = process.env.NODE_ENV === 'production';
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
 // A production build must not ship the demo data (any password opens the owner account,
-// the admin PIN is 1234) or talk to the API without TLS.
+// the admin PIN is 1234) or talk to the API without TLS. ALLOW_MOCK_BUILD=true is for
+// demos and browser tests only.
 if (isProd) {
-  if (process.env.NEXT_PUBLIC_USE_MOCK === 'true') {
+  if (process.env.NEXT_PUBLIC_USE_MOCK === 'true' && process.env.ALLOW_MOCK_BUILD !== 'true') {
     throw new Error('NEXT_PUBLIC_USE_MOCK=true: refusing to build the demo data into production.');
   }
   const api = new URL(apiUrl);
