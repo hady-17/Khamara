@@ -9,7 +9,13 @@ import { useUiStore } from '@/stores/uiStore';
 import { LocaleSwitcher } from './LocaleSwitcher';
 import { SearchForm } from './SearchForm';
 
-export function MobileNav({ categories }: { categories: CategoryNode[] }) {
+export function MobileNav({
+  categories,
+  hasBundles,
+}: {
+  categories: CategoryNode[];
+  hasBundles: boolean;
+}) {
   const t = useTranslations('Nav');
   const locale = useLocale();
   const isOpen = useUiStore((s) => s.panel === 'menu');
@@ -40,6 +46,11 @@ export function MobileNav({ categories }: { categories: CategoryNode[] }) {
           <Link href="/products" onClick={close} className="block py-3 font-display text-2xl">
             {t('all')}
           </Link>
+          {hasBundles && (
+            <Link href="/bundles" onClick={close} className="block py-3 font-display text-2xl">
+              {t('bundles')}
+            </Link>
+          )}
           {tree(categories)}
           <Link
             href="/account"

@@ -12,29 +12,19 @@ import {
   type ProductSummary,
 } from '@abaya/shared';
 import { newId } from '../lib/utils';
+import { bundles } from './bundles';
 import { categories } from './categories';
-import { products } from './products';
+import { products, toProductSummary } from './products';
 import { shippingZones } from './shipping';
 
-export { categories, shippingZones };
+export { bundles, categories, shippingZones };
 
 // These follow the API's rules (apps/api/src/modules/product/product.service.ts),
 // so turning NEXT_PUBLIC_USE_MOCK off doesn't change what a filter means.
 
-const toSummary = (p: ProductDetail): ProductSummary => ({
-  id: p.id,
-  slug: p.slug,
-  nameEn: p.nameEn,
-  nameAr: p.nameAr,
-  basePrice: p.basePrice,
-  categoryId: p.categoryId,
-  images: p.images.slice(0, 2),
-  inStock: p.inStock,
-});
-
 function paginate(all: ProductDetail[], page: number, pageSize: number): Paginated<ProductSummary> {
   return {
-    data: all.slice((page - 1) * pageSize, page * pageSize).map(toSummary),
+    data: all.slice((page - 1) * pageSize, page * pageSize).map(toProductSummary),
     meta: paginationMeta(page, pageSize, all.length),
   };
 }

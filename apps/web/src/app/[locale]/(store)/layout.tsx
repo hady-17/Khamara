@@ -5,14 +5,22 @@ import { Footer } from '@/components/layout/Footer';
 import { Header } from '@/components/layout/Header';
 import { MobileNav } from '@/components/layout/MobileNav';
 import { resolveLocale } from '@/i18n/locale';
-import { getCategories } from '@/lib/api';
+import { getBundles, getCategories } from '@/lib/api';
 
 type Props = { children: React.ReactNode; params: Promise<{ locale: string }> };
 
 /** The shop's shell. Admin sits outside this group because it has its own. */
 export default async function StoreLayout({ children, params }: Props) {
   setRequestLocale(resolveLocale((await params).locale));
-  const [t, categories] = await Promise.all([getTranslations('Nav'), getCategories()]);
+  const [t, categories, hasBundles] = await Promise.all([
+    getTranslations('Nav'),
+    getCategories(),
+    // A link to bundles only when there are some. Without them the shop works as before.
+    getBundles().then(
+      (bundles) => bundles.length > 0,
+      () => false,
+    ),
+  ]);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -26,8 +34,8 @@ export default async function StoreLayout({ children, params }: Props) {
       <main id="content" className="grow">
         {children}
       </main>
-      <Footer categories={categories} />
-      <MobileNav categories={categories} />
+      <Footer categories={categories} hasBundles={hasBundles} />
+      <MobileNav categories={categories} hasBundles={hasBundles} />
       <CartDrawer />
       <CartSync />
     </div>

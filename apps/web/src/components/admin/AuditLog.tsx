@@ -24,6 +24,7 @@ const ENTITIES = [
   'variant',
   'product_image',
   'category',
+  'bundle',
   'return',
   'shipping_zone',
   'settings',

@@ -6,6 +6,7 @@ follow the API's rules.
 
 - `products.ts`: the catalogue. Add a product by adding an entry to `SPECS`.
 - `categories.ts`, `shipping.ts`: same data as `packages/db/prisma/seed.ts`.
+- `bundles.ts`: two sample bundles for the shop, and the admin's own copy of them in localStorage. Changes made in the mock admin stay in the admin, as with shipping zones.
 - `audit.ts`: a fixed audit trail for the admin's audit log. Changes made in the mock admin aren't added to it.
 - `index.ts`: listing, search and a pretend checkout. Orders aren't saved or sent.
 

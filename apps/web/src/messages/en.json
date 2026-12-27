@@ -8,6 +8,7 @@
     "main": "Main",
     "home": "Khamara, home",
     "all": "Shop all",
+    "bundles": "Bundles",
     "menu": "Menu",
     "close": "Close",
     "cart": "Cart",
@@ -174,7 +175,8 @@
       "region": "Choose a governorate we deliver to",
       "price": "Enter a price, like 45 or 45.50",
       "slug": "Use lowercase letters, numbers and hyphens",
-      "number": "Enter a whole number"
+      "number": "Enter a whole number",
+      "discount": "Enter a percentage from 1 to 100, or an amount like 5 or 5.50"
     },
     "save": "Save",
     "saving": "Saving…",
@@ -291,12 +293,29 @@
     },
     "removed": "Removed by the store"
   },
+  "Bundles": {
+    "title": "Bundles",
+    "description": "Pieces chosen to go together, with a set price.",
+    "all": "All bundles",
+    "pieces": "{count, plural, one {1 piece} other {{n} pieces}}",
+    "setPrice": "Set price",
+    "separately": "Bought separately",
+    "save": "Save <price></price>",
+    "off": "{percent}% off",
+    "someSoldOut": "One or more pieces are sold out",
+    "inSet": "What’s in the set",
+    "times": "× {n}",
+    "cartNote": "Add each piece to your cart from its own page. The set price isn’t taken off at checkout yet.",
+    "emptyTitle": "No bundles right now",
+    "emptyText": "Have a look at everything we have instead."
+  },
   "Admin": {
     "title": "Store admin",
     "nav": {
       "overview": "Overview",
       "orders": "Orders",
       "products": "Products",
+      "bundles": "Bundles",
       "categories": "Categories",
       "inventory": "Stock",
       "customers": "Customers",
@@ -541,6 +560,43 @@
       },
       "deleteFailed": "This product couldn’t be deleted. If it’s in a bundle, remove it from the bundle first."
     },
+    "bundles": {
+      "add": "Add bundle",
+      "newTitle": "New bundle",
+      "editTitle": "Edit bundle",
+      "intro": "Pieces sold as a set. A bundle shows in the shop once it is switched on and every product in it is too.",
+      "cartNotice": "The shop shows the set price, but the cart doesn’t take the discount off yet. Customers pay each piece’s own price.",
+      "discountType": "Discount",
+      "percentage": "Percentage",
+      "fixed": "Fixed amount",
+      "valuePercent": "Percent off",
+      "valueFixed": "Amount off ($)",
+      "pieces": "Pieces",
+      "piecesHint": "At least two different products.",
+      "piecesError": "Choose at least two different products, each once.",
+      "product": "Product",
+      "quantity": "How many",
+      "chooseProduct": "Choose a product",
+      "addPiece": "Add another piece",
+      "removePiece": "Remove piece {n}",
+      "productHidden": "hidden",
+      "show": "Show in the shop",
+      "slugHint": "The address of its page.",
+      "inShop": "In the shop",
+      "off": "Switched off",
+      "notShown": "Not shown: a product in it is off",
+      "together": "Together",
+      "setPrice": "Set price",
+      "count": "{count, plural, one {1 piece} other {{n} pieces}}",
+      "discountTooBig": "The discount has to be less than what the pieces cost together.",
+      "duplicate": "This web address is already used by another bundle.",
+      "refused": "That wasn’t saved. A product in it may have been deleted.",
+      "productsFailed": "The list of products couldn’t be loaded, so pieces can’t be chosen.",
+      "editNamed": "Edit {name}",
+      "removeNamed": "Delete {name}",
+      "emptyTitle": "No bundles yet",
+      "emptyText": "Put pieces together at a set price, and they show in the shop."
+    },
     "categories": {
       "add": "Add category",
       "newTitle": "New category",
@@ -622,7 +678,8 @@
         "shipping_zone": "Delivery zone",
         "settings": "Store settings",
         "role": "Role",
-        "user": "Account"
+        "user": "Account",
+        "bundle": "Bundle"
       },
       "actions": {
         "order": {
@@ -653,6 +710,11 @@
           "create": "Category added",
           "update": "Category changed",
           "delete": "Category deleted"
+        },
+        "bundle": {
+          "create": "Bundle added",
+          "update": "Bundle changed",
+          "delete": "Bundle deleted"
         },
         "inventory": {
           "update": "Stock changed"

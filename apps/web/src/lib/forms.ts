@@ -1,5 +1,5 @@
 export type ErrorKey =
-  'required' | 'phone' | 'email' | 'password' | 'region' | 'price' | 'slug' | 'number';
+  'required' | 'phone' | 'email' | 'password' | 'region' | 'price' | 'slug' | 'number' | 'discount';
 export type FieldErrors = Record<string, ErrorKey>;
 
 /** Trimmed text of one field. Passwords should be read untrimmed, with `raw`. */
@@ -20,6 +20,7 @@ const SPECIFIC: Record<string, ErrorKey> = {
   sortOrder: 'number',
   fee: 'price',
   estDays: 'number',
+  discountValue: 'discount',
   cartHoldMinutes: 'number',
   loyaltyPointsPerUsd: 'number',
   initialStock: 'number',

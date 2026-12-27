@@ -1,6 +1,7 @@
 import {
   type ApiError,
   type ApiSuccess,
+  type Bundle,
   type CategoryNode,
   type GuestCheckoutInput,
   type Order,
@@ -91,6 +92,25 @@ export async function getProduct(slug: string): Promise<ProductDetail | null> {
 export async function getCategories(): Promise<CategoryNode[]> {
   if (USE_MOCK) return (await mocks()).categories;
   return (await request<ApiSuccess<CategoryNode[]>>('/categories', CATALOG)).data;
+}
+
+/** Bundles on show: switched on, with every product in them on too. */
+export async function getBundles(): Promise<Bundle[]> {
+  if (USE_MOCK) return (await mocks()).bundles;
+  return (await request<ApiSuccess<Bundle[]>>('/bundles', CATALOG)).data;
+}
+
+/** Null when there's no such bundle, or it isn't on show, so pages can show the 404. */
+export async function getBundle(slug: string): Promise<Bundle | null> {
+  if (USE_MOCK) return (await mocks()).bundles.find((b) => b.slug === slug) ?? null;
+  try {
+    const path = `/bundles/${encodeURIComponent(slug)}`;
+    return (await request<ApiSuccess<Bundle>>(path, CATALOG)).data;
+  } catch (error) {
+    // 400: not even a valid slug
+    if (error instanceof ApiRequestError && [400, 404].includes(error.status)) return null;
+    throw error;
+  }
 }
 
 export async function getShippingZones(): Promise<ShippingZone[]> {

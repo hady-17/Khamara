@@ -19,6 +19,7 @@ const PAGES = [
   { href: '/admin/orders', key: 'orders', permission: 'orders:read' },
   { href: '/admin/customers', key: 'customers', permission: 'customers:read' },
   { href: '/admin/products', key: 'products', permission: 'products:read' },
+  { href: '/admin/bundles', key: 'bundles', permission: 'bundles:read' },
   { href: '/admin/categories', key: 'categories', permission: 'categories:read' },
   { href: '/admin/inventory', key: 'inventory', permission: 'inventory:read' },
   { href: '/admin/shipping', key: 'shipping', permission: 'shipping:read' },

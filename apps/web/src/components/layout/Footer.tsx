@@ -6,7 +6,13 @@ import { localName } from '@/lib/formatters';
 import { LocaleSwitcher } from './LocaleSwitcher';
 import { Logo } from './Logo';
 
-export function Footer({ categories }: { categories: CategoryNode[] }) {
+export function Footer({
+  categories,
+  hasBundles,
+}: {
+  categories: CategoryNode[];
+  hasBundles: boolean;
+}) {
   const t = useTranslations();
   const locale = useLocale();
   const linkClass = 'inline-block py-2 hover:text-foil-light';
@@ -25,6 +31,13 @@ export function Footer({ categories }: { categories: CategoryNode[] }) {
                 {t('Nav.all')}
               </Link>
             </li>
+            {hasBundles && (
+              <li>
+                <Link href="/bundles" className={linkClass}>
+                  {t('Nav.bundles')}
+                </Link>
+              </li>
+            )}
             {leafCategories(categories).map((category) => (
               <li key={category.id}>
                 <Link href={`/products?category=${category.slug}`} className={linkClass}>

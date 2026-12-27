@@ -1,4 +1,4 @@
-import type { ProductDetail, ProductImage, Variant } from '@abaya/shared';
+import type { ProductDetail, ProductImage, ProductSummary, Variant } from '@abaya/shared';
 import { categories } from './categories';
 
 type ColorSpec = {
@@ -209,3 +209,15 @@ function build(spec: Spec, index: number): ProductDetail {
 }
 
 export const products: ProductDetail[] = SPECS.map(build);
+
+/** A product as a card or a list shows it: the first two photos, none of the detail. */
+export const toProductSummary = (p: ProductDetail): ProductSummary => ({
+  id: p.id,
+  slug: p.slug,
+  nameEn: p.nameEn,
+  nameAr: p.nameAr,
+  basePrice: p.basePrice,
+  categoryId: p.categoryId,
+  images: p.images.slice(0, 2),
+  inStock: p.inStock,
+});

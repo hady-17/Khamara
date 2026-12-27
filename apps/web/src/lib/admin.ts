@@ -1,6 +1,8 @@
 import type {
+  AdminBundle,
   AdminOrder,
   ChangeGuard,
+  CreateBundleInput,
   CreateRoleInput,
   GrantRoleInput,
   Role,
@@ -55,6 +57,7 @@ import { useAuthStore } from '../stores/authStore';
 
 const mocks = () => import('../mocks/admin');
 const teamMocks = () => import('../mocks/team');
+const bundleMocks = () => import('../mocks/bundles');
 
 /** Who is signed in. The mock has no tokens to tell it. */
 const actor = () => {
@@ -210,6 +213,30 @@ export async function saveCategory(input: CreateCategoryInput, id?: string): Pro
 export async function deleteCategory(id: string): Promise<void> {
   if (USE_MOCK) return (await mocks()).deleteCategory(id);
   await authed(`/admin/categories/${id}`, { method: 'DELETE' });
+}
+
+// ---------- Bundles ----------
+
+/** Every bundle, switched off ones too. */
+export async function listBundles(): Promise<AdminBundle[]> {
+  if (USE_MOCK) return (await bundleMocks()).listBundles();
+  return data(authed('/admin/bundles'));
+}
+
+/** Adds a bundle, or replaces the settings and products of the one with this id. */
+export async function saveBundle(input: CreateBundleInput, id?: string): Promise<void> {
+  if (USE_MOCK) {
+    const mock = await bundleMocks();
+    return id ? mock.updateBundle(id, input) : mock.createBundle(input);
+  }
+  await (id
+    ? authed<ApiSuccess<AdminBundle>>(`/admin/bundles/${id}`, send('PATCH', input))
+    : authed<ApiSuccess<AdminBundle>>('/admin/bundles', send('POST', input)));
+}
+
+export async function deleteBundle(id: string): Promise<void> {
+  if (USE_MOCK) return (await bundleMocks()).deleteBundle(id);
+  await authed(`/admin/bundles/${id}`, { method: 'DELETE' });
 }
 
 // ---------- Stock ----------
