@@ -159,6 +159,12 @@ function AuditRows({ entries }: { entries: AuditEntry[] }) {
           <td className={cellClass()}>
             <p className="font-medium">{label(t, `actions.${entry.action}`, entry.action)}</p>
             <Subject entry={entry} />
+            {reasonOf(entry) && (
+              <p className="mt-1">
+                <span className="font-medium">{t('reason')}: </span>
+                <bdi>{reasonOf(entry)}</bdi>
+              </p>
+            )}
           </td>
           <td className={cellClass({ wide: true })}>
             <Changes entry={entry} />
@@ -216,10 +222,17 @@ function show(value: unknown): string {
   return text.length > MAX_VALUE ? `${text.slice(0, MAX_VALUE)}…` : text;
 }
 
+/** Why the admin made the change, when they wrote it down. */
+const reasonOf = ({ after }: AuditEntry) =>
+  typeof after?.reason === 'string' && after.reason ? after.reason : null;
+
 /** Field by field: the old value, then the new one. Only the fields the change touched. */
 function Changes({ entry: { before, after } }: { entry: AuditEntry }) {
   const t = useTranslations('Admin.audit');
-  const fields = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])];
+  // The reason is shown beside the action, not as one more changed field.
+  const fields = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])].filter(
+    (field) => field !== 'reason',
+  );
   if (fields.length === 0) return <span aria-label={t('nothing')}>—</span>;
 
   return (

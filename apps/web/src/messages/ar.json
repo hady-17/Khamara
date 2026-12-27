@@ -604,6 +604,7 @@
       "what": "ما حدث",
       "changes": "التغييرات",
       "removedAccount": "حساب محذوف",
+      "reason": "السبب",
       "nothing": "لا تفاصيل مسجلة",
       "fields": "{count, plural, one {حقل واحد} two {حقلان} few {# حقول} many {# حقلاً} other {# حقل}}",
       "emptyTitle": "لا شيء مسجل",

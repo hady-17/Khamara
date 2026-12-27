@@ -604,6 +604,7 @@
       "what": "What happened",
       "changes": "Changes",
       "removedAccount": "Removed account",
+      "reason": "Reason",
       "nothing": "No details recorded",
       "fields": "{count, plural, one {# field} other {# fields}}",
       "emptyTitle": "Nothing recorded",
