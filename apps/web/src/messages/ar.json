@@ -298,6 +298,7 @@
       "customers": "الزبائن",
       "shipping": "الشحن",
       "settings": "الإعدادات",
+      "audit": "سجل التدقيق",
       "security": "الأمان"
     },
     "pin": {
@@ -572,6 +573,105 @@
       "item": "القطعة",
       "shelf": "على الرف",
       "held": "في السلال",
+      "audit": {
+        "title": "سجل التدقيق",
+        "intro": "كل تغيير يتم في لوحة الإدارة، الأحدث أولاً: من قام به، ومتى، وما كان قبله وبعده.",
+        "entity": "يخص",
+        "allEntities": "كل شيء",
+        "from": "من",
+        "to": "إلى",
+        "apply": "عرض",
+        "when": "الوقت",
+        "who": "من",
+        "what": "ما حدث",
+        "changes": "التغييرات",
+        "removedAccount": "حساب محذوف",
+        "nothing": "لا تفاصيل مسجلة",
+        "fields": "{count, plural, one {حقل واحد} two {حقلان} few {# حقول} many {# حقلاً} other {# حقل}}",
+        "emptyTitle": "لا شيء مسجل",
+        "emptyText": "لا تغييرات تطابق هذه المرشحات.",
+        "entities": {
+          "order": "طلب",
+          "product": "منتج",
+          "variant": "مقاس ولون",
+          "product_image": "صورة منتج",
+          "category": "فئة",
+          "return": "إرجاع",
+          "shipping_zone": "منطقة توصيل",
+          "settings": "إعدادات المتجر",
+          "role": "دور",
+          "user": "حساب"
+        },
+        "actions": {
+          "order": {
+            "status": "تغيير حالة طلب",
+            "cancel": "إلغاء طلب",
+            "create": "إدخال طلب يدوياً",
+            "item": {
+              "quantity": "تغيير كمية قطعة في طلب",
+              "delete": "حذف قطعة من طلب"
+            }
+          },
+          "product": {
+            "create": "إضافة منتج",
+            "update": "تعديل منتج",
+            "delete": "حذف منتج"
+          },
+          "variant": {
+            "create": "إضافة مقاس أو لون",
+            "update": "تعديل مقاس أو لون",
+            "delete": "حذف مقاس أو لون"
+          },
+          "product_image": {
+            "create": "إضافة صورة",
+            "update": "تعديل صورة",
+            "delete": "حذف صورة"
+          },
+          "category": {
+            "create": "إضافة فئة",
+            "update": "تعديل فئة",
+            "delete": "حذف فئة"
+          },
+          "inventory": {
+            "update": "تغيير المخزون"
+          },
+          "loyalty": {
+            "adjust": "تعديل نقاط الولاء"
+          },
+          "return": {
+            "create": "تسجيل إرجاع",
+            "approved": "الموافقة على إرجاع",
+            "rejected": "رفض إرجاع",
+            "refunded": "استرداد مبلغ إرجاع"
+          },
+          "role": {
+            "create": "إضافة دور",
+            "update": "تعديل دور",
+            "delete": "حذف دور"
+          },
+          "settings": {
+            "update": "تغيير إعدادات المتجر"
+          },
+          "shipping_zone": {
+            "create": "إضافة منطقة توصيل",
+            "update": "تعديل منطقة توصيل",
+            "delete": "حذف منطقة توصيل"
+          },
+          "staff": {
+            "grant": "منح صلاحية الإدارة",
+            "update": "تعديل حساب إداري",
+            "revoke": "سحب صلاحية الإدارة"
+          },
+          "admin": {
+            "pin": {
+              "set": "تعيين الرمز السري",
+              "change": "تغيير الرمز السري"
+            }
+          }
+        },
+        "was": "كان",
+        "now": "أصبح"
+      },
       "left": "المتوفّر",
       "change": "تعديل",
       "changeNamed": "تعديل مخزون {name}",

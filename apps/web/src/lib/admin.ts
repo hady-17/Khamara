@@ -1,5 +1,7 @@
 import type {
   AdminOrder,
+  AuditEntry,
+  AuditLogQuery,
   AdminShippingZone,
   CreateShippingZoneInput,
   StoreSettings,
@@ -301,4 +303,11 @@ export async function getSettings(): Promise<StoreSettings> {
 export async function updateSettings(input: UpdateSettingsInput): Promise<StoreSettings> {
   if (USE_MOCK) return (await mocks()).updateSettings(input);
   return data(authed('/admin/settings', send('PATCH', input)));
+}
+
+// ---------- Audit log ----------
+
+export async function listAuditLog(query: AuditLogQuery): Promise<Paginated<AuditEntry>> {
+  if (USE_MOCK) return (await mocks()).listAuditLog(query);
+  return authed(`/admin/audit-log?${toQuery(query)}`);
 }

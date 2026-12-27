@@ -298,6 +298,7 @@
       "customers": "Customers",
       "shipping": "Shipping",
       "settings": "Settings",
+      "audit": "Audit log",
       "security": "Security"
     },
     "pin": {
@@ -572,6 +573,105 @@
       "item": "Piece",
       "shelf": "On the shelf",
       "held": "In carts",
+      "audit": {
+        "title": "Audit log",
+        "intro": "Every change made in the admin, newest first: who did it, when, and what it was before and after.",
+        "entity": "About",
+        "allEntities": "Everything",
+        "from": "From",
+        "to": "To",
+        "apply": "Show",
+        "when": "When",
+        "who": "Who",
+        "what": "What happened",
+        "changes": "Changes",
+        "removedAccount": "Removed account",
+        "nothing": "No details recorded",
+        "fields": "{count, plural, one {# field} other {# fields}}",
+        "emptyTitle": "Nothing recorded",
+        "emptyText": "No changes match these filters.",
+        "entities": {
+          "order": "Order",
+          "product": "Product",
+          "variant": "Size and colour",
+          "product_image": "Product photo",
+          "category": "Category",
+          "return": "Return",
+          "shipping_zone": "Delivery zone",
+          "settings": "Store settings",
+          "role": "Role",
+          "user": "Account"
+        },
+        "actions": {
+          "order": {
+            "status": "Order status changed",
+            "cancel": "Order cancelled",
+            "create": "Order entered by hand",
+            "item": {
+              "quantity": "Order item quantity changed",
+              "delete": "Item removed from an order"
+            }
+          },
+          "product": {
+            "create": "Product added",
+            "update": "Product changed",
+            "delete": "Product deleted"
+          },
+          "variant": {
+            "create": "Size or colour added",
+            "update": "Size or colour changed",
+            "delete": "Size or colour deleted"
+          },
+          "product_image": {
+            "create": "Photo added",
+            "update": "Photo changed",
+            "delete": "Photo removed"
+          },
+          "category": {
+            "create": "Category added",
+            "update": "Category changed",
+            "delete": "Category deleted"
+          },
+          "inventory": {
+            "update": "Stock changed"
+          },
+          "loyalty": {
+            "adjust": "Loyalty points adjusted"
+          },
+          "return": {
+            "create": "Return logged",
+            "approved": "Return approved",
+            "rejected": "Return rejected",
+            "refunded": "Return refunded"
+          },
+          "role": {
+            "create": "Role added",
+            "update": "Role changed",
+            "delete": "Role deleted"
+          },
+          "settings": {
+            "update": "Store settings changed"
+          },
+          "shipping_zone": {
+            "create": "Delivery zone added",
+            "update": "Delivery zone changed",
+            "delete": "Delivery zone deleted"
+          },
+          "staff": {
+            "grant": "Admin access given",
+            "update": "Admin account changed",
+            "revoke": "Admin access removed"
+          },
+          "admin": {
+            "pin": {
+              "set": "PIN set",
+              "change": "PIN changed"
+            }
+          }
+        },
+        "was": "Was",
+        "now": "Now"
+      },
       "left": "Available",
       "change": "Change",
       "changeNamed": "Change stock of {name}",

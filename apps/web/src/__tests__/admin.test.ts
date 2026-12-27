@@ -135,3 +135,35 @@ describe('store settings', () => {
     expect(admin.getSettings().cartHoldMinutes).toBe(30);
   });
 });
+
+describe('audit log', () => {
+  it('lists newest first and pages', () => {
+    const first = admin.listAuditLog({ pageSize: 5 });
+    expect(first.data).toHaveLength(5);
+    expect(first.meta.total).toBeGreaterThan(5);
+    const times = first.data.map((e) => e.createdAt);
+    expect(times).toEqual([...times].sort().reverse());
+    const second = admin.listAuditLog({ pageSize: 5, page: 2 });
+    expect(second.data[0]?.id).not.toBe(first.data[0]?.id);
+  });
+
+  it('filters by entity, by the start of an action, and by day', () => {
+    const orders = admin.listAuditLog({ entity: 'order' }).data;
+    expect(orders.length).toBeGreaterThan(0);
+    expect(orders.every((e) => e.entity === 'order')).toBe(true);
+
+    const returns = admin.listAuditLog({ action: 'return.' }).data;
+    expect(returns.every((e) => e.action.startsWith('return.'))).toBe(true);
+
+    const everything = admin.listAuditLog({ pageSize: 100 }).meta.total;
+    const recent = admin.listAuditLog({ from: new Date(Date.now() - 86_400_000).toISOString() });
+    expect(recent.meta.total).toBeGreaterThan(0);
+    expect(recent.meta.total).toBeLessThan(everything);
+    expect(admin.listAuditLog({ to: new Date(0).toISOString() }).meta.total).toBe(0);
+  });
+
+  it('links to orders and products that exist', () => {
+    const order = admin.listAuditLog({ entity: 'order' }).data[0]!;
+    expect(() => admin.getOrder(order.entityId!)).not.toThrow();
+  });
+});

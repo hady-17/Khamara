@@ -4,6 +4,7 @@ import {
   canTransition,
   createCategorySchema,
   createProductSchema,
+  auditLogQuerySchema,
   createReturnSchema,
   createShippingZoneSchema,
   createVariantSchema,
@@ -22,6 +23,8 @@ import {
   updateShippingZoneSchema,
   updateVariantSchema,
   type AdminShippingZone,
+  type AuditEntry,
+  type AuditLogQuery,
   type AdminProductListQuery,
   type AdminProductSummary,
   type AdjustPointsInput,
@@ -59,6 +62,7 @@ import type { AdminOrder, Dashboard } from '../lib/admin';
 import { ApiRequestError } from '../lib/api';
 import { flattenCategories } from '../lib/catalog';
 import { newId } from '../lib/utils';
+import { auditLog } from './audit';
 import { categories } from './categories';
 import { allOrders, newEvent, replaceOrder, storeGuestOrder } from './orders';
 import { products } from './products';
@@ -716,4 +720,24 @@ export function updateSettings(input: UpdateSettingsInput): StoreSettings {
   };
   save(SETTINGS_KEY, next);
   return next;
+}
+
+// ---------- Audit log ----------
+
+/** Newest first, with the API's filters: `action` matches the start, `to` is inclusive. */
+export function listAuditLog(query: AuditLogQuery): Paginated<AuditEntry> {
+  const { page, pageSize, entity, entityId, adminId, action, from, to } =
+    auditLogQuerySchema.parse(query);
+  const found = auditLog()
+    .filter(
+      (e) =>
+        (!entity || e.entity === entity) &&
+        (!entityId || e.entityId === entityId) &&
+        (!adminId || e.admin?.id === adminId) &&
+        (!action || e.action.startsWith(action)) &&
+        (!from || e.createdAt >= new Date(from).toISOString()) &&
+        (!to || e.createdAt <= new Date(to).toISOString()),
+    )
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return paginate(found, { page, pageSize });
 }
