@@ -24,7 +24,7 @@ import * as service from './order.service';
 export const listMyOrders: RequestHandler = async (req, res) => {
   const query = validated<typeof paginationQuerySchema>(req, 'query');
   const data = await service.listMyOrders(currentUser(req).id, query);
-  res.json({ data } satisfies ApiSuccess<Paginated<Order>>);
+  res.json(data satisfies Paginated<Order>);
 };
 
 export const getMyOrder: RequestHandler = async (req, res) => {
@@ -36,7 +36,7 @@ export const getMyOrder: RequestHandler = async (req, res) => {
 export const listOrders: RequestHandler = async (req, res) => {
   const query = validated<typeof orderListQuerySchema>(req, 'query');
   const data = await service.listOrders(query);
-  res.json({ data } satisfies ApiSuccess<Paginated<Order>>);
+  res.json(data satisfies Paginated<Order>);
 };
 
 export const getOrder: RequestHandler = async (req, res) => {

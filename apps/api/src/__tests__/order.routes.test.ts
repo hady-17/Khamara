@@ -119,9 +119,9 @@ describe('GET /account/orders', () => {
   it('returns paginated orders', async () => {
     const res = await send('GET', '/account/orders', { token: 't' });
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { data: { data: unknown[]; meta: { total: number } } };
-    expect(body.data.data).toHaveLength(1);
-    expect(body.data.meta.total).toBe(1);
+    const body = (await res.json()) as { data: unknown[]; meta: { total: number } };
+    expect(body.data).toHaveLength(1);
+    expect(body.meta.total).toBe(1);
     expect(orderService.listMyOrders).toHaveBeenCalledOnce();
   });
 });
@@ -151,9 +151,9 @@ describe('GET /admin/orders', () => {
   it('returns paginated orders', async () => {
     const res = await send('GET', '/admin/orders', { token: 't' });
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { data: { data: unknown[]; meta: { total: number } } };
-    expect(body.data.data).toHaveLength(1);
-    expect((body.data.data[0] as AdminOrder).email).toBe('test@example.com');
+    const body = (await res.json()) as { data: unknown[]; meta: { total: number } };
+    expect(body.data).toHaveLength(1);
+    expect((body.data[0] as AdminOrder).email).toBe('test@example.com');
   });
 });
 

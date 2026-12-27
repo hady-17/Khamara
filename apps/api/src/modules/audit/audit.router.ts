@@ -1,9 +1,4 @@
-import {
-  auditLogQuerySchema,
-  type ApiSuccess,
-  type AuditEntry,
-  type Paginated,
-} from '@abaya/shared';
+import { auditLogQuerySchema, type AuditEntry, type Paginated } from '@abaya/shared';
 import { Router, type RequestHandler } from 'express';
 import { requirePermission } from '../../middleware/rbac';
 import { validate, validated } from '../../middleware/validate';
@@ -14,7 +9,7 @@ export const auditRouter = Router();
 
 const list: RequestHandler = async (req, res) => {
   const data = await service.listAuditLog(validated<typeof auditLogQuerySchema>(req, 'query'));
-  res.json({ data } satisfies ApiSuccess<Paginated<AuditEntry>>);
+  res.json(data satisfies Paginated<AuditEntry>);
 };
 
 auditRouter.get(

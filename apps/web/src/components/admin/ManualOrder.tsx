@@ -18,13 +18,10 @@ import {
   type CustomerSummary,
   type ManualOrderInput,
 } from '@/lib/admin';
-import { ApiRequestError } from '@/lib/api';
+import { ApiRequestError, getShippingZones } from '@/lib/api';
 import { localName } from '@/lib/formatters';
 import { fieldText } from '@/lib/forms';
 import { AdminPage, Sheet } from './AdminPage';
-
-// Shipping zones: keyed by region, resolved from mock data at runtime.
-// We import shippingZones lazily to avoid circular imports.
 
 type LineItem = {
   variantId: string;
@@ -69,8 +66,8 @@ export function ManualOrder() {
   async function onRegionChange(r: LebanonRegion) {
     setRegion(r);
     setZoneId('');
-    // Load shipping zones for this region
-    const { shippingZones: zones } = await import('@/mocks/shipping');
+    // The zones that deliver to this region
+    const zones = await getShippingZones();
     const matching = zones.filter((z) => z.regions.includes(r));
     setShippingZones(matching);
     if (matching.length === 1) setZoneId(matching[0]!.id);

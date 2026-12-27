@@ -193,7 +193,7 @@ describe('GET /admin/audit-log', () => {
   it('returns a page of entries', async () => {
     const res = await send('GET', '/admin/audit-log');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ data: page });
+    expect(res.body).toEqual(page);
   });
 
   it('passes the filters on', async () => {

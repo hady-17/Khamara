@@ -1505,6 +1505,7 @@ router → controller → service → validator
 |---------|-----------|
 | Base path | All routes under `/api` (health check: `GET /api/health`) |
 | Success response | `{ "data": ... }` |
+| Paginated lists | `{ "data": [...], "meta": { page, pageSize, total, totalPages } }`: the list itself is `data`, and is not wrapped in another `{ data }` (`Paginated<T>` in `@abaya/shared`) |
 | Error response | `{ "error": { "code", "message", "details?", "requestId" } }` |
 | Throwing errors | `throw HttpError.notFound()` / `badRequest()` / `conflict()` etc. from `src/lib/http-error.ts` — the global error handler shapes the response |
 | PATCH bodies | Build the schema with `patchOf(createSchema)`, never `.partial()`: Zod keeps defaults, so fields left out would be reset |
@@ -1533,6 +1534,15 @@ router → controller → service → validator
 ---
 
 ## Changelog
+
+### Web-to-API integration, first pass — December 27, 2026
+
+| Change | Reason |
+|--------|--------|
+| `GET /api/account/orders`, `GET /api/admin/orders` and `GET /api/admin/audit-log` now answer `{ data: [...], meta }` | They were wrapped a second time (`{ data: { data, meta } }`), so the web, which reads `Paginated<T>` like it does for the catalogue, got an object where it expected a list |
+| Placing an order as a signed-in customer first sets the server cart to the browser's lines (`syncServerCart` in `lib/account.ts`) | The API orders what is in the server cart, which the browser never filled; without this every signed-in checkout failed with an empty cart. Lines are set, not added, because adding raises the quantity of an existing line |
+| The admin manual-order form gets its shipping zones from `getShippingZones()` | It always read the demo zones, whose ids don't exist in the real database |
+| Checked every call in `lib/api.ts`, `lib/account.ts` and `lib/admin.ts` against the real API with the shared schemas | Switching `NEXT_PUBLIC_USE_MOCK` off shouldn't be the first time the two meet |
 
 ### Roles and admin accounts — December 23, 2026
 
