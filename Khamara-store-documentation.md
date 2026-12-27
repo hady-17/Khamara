@@ -1137,18 +1137,18 @@ Logs one line per request: method, URL, status code, response time, content leng
 
 **Goal:** Complete UI with mock data — the store looks and feels finished.
 
-- [ ] Design system: base UI components (Button, Input, Modal, Card, etc.)
-- [ ] Layout components (Header, Footer, MobileNav, LocaleSwitcher)
-- [ ] Mock data layer (`NEXT_PUBLIC_USE_MOCK=true`)
-- [ ] Home page with Three.js hero animation
-- [ ] Product listing page with filters and search
-- [ ] Product detail page with variant selector + 3D viewer
-- [ ] Category pages with tree navigation
-- [ ] Cart drawer + cart page
-- [ ] Checkout flow (address form, shipping selection, COD confirmation)
-- [ ] Auth pages (login, register, social login UI)
-- [ ] Customer account pages (profile, orders, addresses, loyalty)
-- [ ] Admin dashboard shell + all admin pages
+- [x] Design system: base UI components (Button, Input, Modal, Card, etc.)
+- [x] Layout components (Header, Footer, MobileNav, LocaleSwitcher)
+- [x] Mock data layer (`NEXT_PUBLIC_USE_MOCK=true`)
+- [x] Home page with Three.js hero animation
+- [x] Product listing page with filters and search
+- [ ] Product detail page with variant selector + 3D viewer (the variant selector and photo gallery are built; there is no 3D viewer)
+- [ ] Category pages with tree navigation (the category tree is a filter on the products page; there are no separate category pages)
+- [x] Cart drawer + cart page
+- [x] Checkout flow (address form, shipping selection, COD confirmation)
+- [ ] Auth pages (login, register, social login UI) (login, register and password reset are built; the social login buttons are not)
+- [x] Customer account pages (profile, orders, addresses, loyalty)
+- [ ] Admin dashboard shell + all admin pages (everything except bundles)
 - [ ] Responsive design + RTL verification
 
 ### Phase 3 — Backend API (Week 6-8)
@@ -1165,16 +1165,17 @@ Logs one line per request: method, URL, status code, response time, content leng
   - [ ] Bundles (CRUD + public read)
   - [x] Cart (add/update/remove + stock hold + guest merge)
   - [x] Auth: register, login, refresh, logout, RBAC middleware
-  - [ ] Auth: phone OTP, Google/Apple, password reset
+  - [x] Auth: password reset
+  - [ ] Auth: phone OTP, Google/Apple
   - [x] Checkout (order creation, stock conversion, COD)
-  - Orders (listing, detail, status updates)
+  - [x] Orders (listing, detail, status updates)
   - [x] Inventory (stock management)
   - [x] Shipping zones (public read)
-  - Loyalty (card, points, admin adjust with PIN)
-  - Returns (request, approve with PIN, refund)
-  - Audit log (write + read)
-  - Admin dashboard (stats queries)
-  - Roles + settings
+  - [x] Loyalty (card, points, admin adjust with PIN)
+  - [x] Returns (request, approve with PIN, refund)
+  - [x] Audit log (write + read)
+  - [x] Admin dashboard (stats queries)
+  - [x] Roles + settings
 - [x] Cart-hold expiry job
 - [ ] BullMQ workers: order processing, notifications
 - [ ] Error handling + Sentry integration
