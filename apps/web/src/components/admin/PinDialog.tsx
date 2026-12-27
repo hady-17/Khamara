@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { pinSchema } from '@abaya/shared';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
@@ -50,7 +51,11 @@ export function PinDialog({ title, description, askReason, onConfirm, onClose }:
     }
   }
 
-  return (
+  // The dialog is opened from inside forms (their submit handler asks for the PIN), and a form
+  // can't sit inside another. So it renders in <body>. React still sends events from a portal up
+  // to the component that rendered it, so submit, input and change stop here: otherwise typing
+  // the PIN would also run the outer form's handlers.
+  return createPortal(
     <div
       role="dialog"
       aria-modal
@@ -59,6 +64,9 @@ export function PinDialog({ title, description, askReason, onConfirm, onClose }:
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
+      onSubmit={(e) => e.stopPropagation()}
+      onInput={(e) => e.stopPropagation()}
+      onChange={(e) => e.stopPropagation()}
     >
       <div className="w-full max-w-sm space-y-4 rounded-2xl bg-ivory p-6 shadow-feature">
         <h2 id="pin-title" className="text-xl font-medium">
@@ -117,6 +125,7 @@ export function PinDialog({ title, description, askReason, onConfirm, onClose }:
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
