@@ -40,6 +40,7 @@ required ones.
 | `PORT`                                                             | api     | Default 4000                                                    |
 | `CORS_ORIGIN`                                                      | api     | Comma-separated allowed origins, e.g. `http://localhost:3000`   |
 | `LOG_LEVEL`                                                        | api     | `debug` in development                                          |
+| `TRUST_PROXY`                                                      | api     | Proxies in front of the API: `1` (default), `0` if none         |
 | `REDIS_URL`                                                        | api     | Optional, unused for now                                        |
 | `TWILIO_*`                                                         | api     | Optional, for phone codes (not built)                           |
 | `SENTRY_DSN`                                                       | api     | Optional                                                        |
@@ -97,7 +98,8 @@ Run one file with `npx vitest run path/to/file.test.ts`.
 
 - **API**: `npm run build:api`, then `npm run start -w apps/api` (needs the env vars from the
   table above, set in the host's dashboard, not a file). It runs behind a proxy
-  (`trust proxy` is on, so rate limits see real client IPs). Apply migrations first with
+  (`TRUST_PROXY`, default 1, says how many, so rate limits see real client IPs; use `0` if
+  the API is reached directly). Apply migrations first with
   `npm run db:deploy`. Set `CORS_ORIGIN` to the storefront's real origin.
 - **Web**: `npm run build:web` and `npm run start -w apps/web`, or a host such as Vercel, with
   the `NEXT_PUBLIC_*` variables and `NEXT_PUBLIC_USE_MOCK=false`. `NEXT_PUBLIC_API_URL` must be
