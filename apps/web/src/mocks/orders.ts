@@ -64,7 +64,8 @@ function history(): StoredOrder[] {
       const zone = shippingZones.find((z) => z.regions.includes(region));
       const variantIds = new Set([0, pick(2)].map(() => variants[pick(variants.length)]?.id ?? ''));
       const status = typicalStatus(day, pick(12));
-      const placed = daysAgo(day + pick(10) / 24);
+      // At least an hour old, so an order placed right now is always the newest.
+      const placed = daysAgo(day + (1 + pick(10)) / 24);
       orders.push({
         ...createOrder(
           {

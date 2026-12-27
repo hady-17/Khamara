@@ -296,6 +296,8 @@
       "categories": "Categories",
       "inventory": "Stock",
       "customers": "Customers",
+      "shipping": "Shipping",
+      "settings": "Settings",
       "security": "Security"
     },
     "pin": {
@@ -528,6 +530,40 @@
       "removeNamed": "Delete {name}",
       "emptyTitle": "No categories yet",
       "emptyText": "Products need a category, so start here."
+    },
+    "shipping": {
+      "add": "Add zone",
+      "newTitle": "New delivery zone",
+      "emptyTitle": "No delivery zones yet",
+      "emptyText": "Customers can only order to places a zone covers.",
+      "off": "Switched off",
+      "days": "{count, plural, =0 {Same day} one {# day} other {# days}}",
+      "fee": "Delivery fee (USD)",
+      "feeHint": "What the customer pays, like 3 or 4.50.",
+      "estDays": "Delivery time (days)",
+      "estDaysHint": "Shown at checkout. 0 means the same day.",
+      "regions": "Governorates it covers",
+      "order": "Position",
+      "orderHint": "Lower numbers come first.",
+      "deliverHere": "Deliver to this zone",
+      "switchOff": "Switch off",
+      "switchOn": "Switch on",
+      "editNamed": "Edit {name}",
+      "switchOffNamed": "Switch off {name}",
+      "switchOnNamed": "Switch on {name}",
+      "removeNamed": "Delete {name}",
+      "lastZone": "At least one zone has to stay on, or customers couldn’t check out.",
+      "inUse": "Orders were delivered through this zone, so it can’t be deleted. Switch it off instead."
+    },
+    "settings": {
+      "storeName": "Store name",
+      "cartHold": "Cart hold (minutes)",
+      "cartHoldHint": "How long a cart keeps the stock of what’s in it, from 1 to 1440.",
+      "points": "Loyalty points per $1",
+      "pointsHint": "Earned on the items of a delivered order. 0 turns earning off.",
+      "language": "Default language",
+      "languageHint": "What visitors see first, before they choose.",
+      "languages": { "ar": "العربية", "en": "English" }
     },
     "inventory": {
       "searchLabel": "Product or SKU",

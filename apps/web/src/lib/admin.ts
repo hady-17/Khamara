@@ -1,5 +1,10 @@
 import type {
   AdminOrder,
+  AdminShippingZone,
+  CreateShippingZoneInput,
+  StoreSettings,
+  UpdateSettingsInput,
+  UpdateShippingZoneInput,
   CustomerDetail,
   CustomerSummary,
   Dashboard,
@@ -261,4 +266,39 @@ export async function adjustLoyaltyPoints(
 export async function setAdminPin(input: SetPinInput): Promise<void> {
   if (USE_MOCK) return (await mocks()).setAdminPin(input);
   await authed('/admin/pin', send('PUT', input));
+}
+
+// ---------- Shipping zones and store settings ----------
+
+export const getShippingZones = async (): Promise<AdminShippingZone[]> => {
+  if (USE_MOCK) return (await mocks()).getShippingZones();
+  return data(authed('/admin/shipping-zones'));
+};
+
+export async function createShippingZone(input: CreateShippingZoneInput): Promise<void> {
+  if (USE_MOCK) return (await mocks()).createShippingZone(input);
+  await authed('/admin/shipping-zones', send('POST', input));
+}
+
+export async function updateShippingZone(
+  id: string,
+  input: UpdateShippingZoneInput,
+): Promise<void> {
+  if (USE_MOCK) return (await mocks()).updateShippingZone(id, input);
+  await authed(`/admin/shipping-zones/${id}`, send('PATCH', input));
+}
+
+export async function deleteShippingZone(id: string): Promise<void> {
+  if (USE_MOCK) return (await mocks()).deleteShippingZone(id);
+  await authed(`/admin/shipping-zones/${id}`, { method: 'DELETE' });
+}
+
+export async function getSettings(): Promise<StoreSettings> {
+  if (USE_MOCK) return (await mocks()).getSettings();
+  return data(authed('/admin/settings'));
+}
+
+export async function updateSettings(input: UpdateSettingsInput): Promise<StoreSettings> {
+  if (USE_MOCK) return (await mocks()).updateSettings(input);
+  return data(authed('/admin/settings', send('PATCH', input)));
 }

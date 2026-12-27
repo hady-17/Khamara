@@ -21,6 +21,8 @@ const PAGES = [
   { href: '/admin/products', key: 'products', permission: 'products:read' },
   { href: '/admin/categories', key: 'categories', permission: 'categories:read' },
   { href: '/admin/inventory', key: 'inventory', permission: 'inventory:read' },
+  { href: '/admin/shipping', key: 'shipping', permission: 'shipping:read' },
+  { href: '/admin/settings', key: 'settings', permission: 'settings:read' },
   { href: '/admin/security', key: 'security', permission: null },
 ] as const satisfies { href: string; key: string; permission: Permission | null }[];
 

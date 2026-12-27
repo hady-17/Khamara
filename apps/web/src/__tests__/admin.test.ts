@@ -82,3 +82,56 @@ describe('catalogue', () => {
     expect(change(held.reservedQuantity).availableQuantity).toBe(0);
   });
 });
+
+describe('shipping zones', () => {
+  const draft = {
+    nameEn: 'Test',
+    nameAr: 'تجربة',
+    regions: ['Beirut' as const],
+    fee: 250,
+    estDays: 1,
+  };
+
+  it('adds a zone last and edits it', () => {
+    admin.createShippingZone(draft);
+    const added = admin.getShippingZones().at(-1)!;
+    expect(added).toMatchObject({ nameEn: 'Test', isActive: true });
+    admin.updateShippingZone(added.id, { fee: 500, isActive: false });
+    expect(admin.getShippingZones().at(-1)).toMatchObject({ fee: 500, isActive: false });
+  });
+
+  it('refuses a zone with no region', () => {
+    expect(() => admin.createShippingZone({ ...draft, regions: [] })).toThrow();
+  });
+
+  it('keeps at least one zone on', () => {
+    const [first, ...rest] = admin.getShippingZones();
+    for (const zone of rest) admin.updateShippingZone(zone.id, { isActive: false });
+    const lastZone = expect.objectContaining({ status: 409, code: 'LAST_ZONE' }) as Error;
+    expect(() => admin.updateShippingZone(first!.id, { isActive: false })).toThrow(lastZone);
+    expect(() => admin.deleteShippingZone(first!.id)).toThrow(lastZone);
+  });
+
+  it('removes a zone nobody has used', () => {
+    admin.createShippingZone({ ...draft, regions: ['Akkar'] });
+    const before = admin.getShippingZones();
+    const added = before.at(-1)!;
+    const used = admin.getShippingZones().find((z) => z.regions.includes('Beirut'))!;
+    expect(() => admin.deleteShippingZone(used.id)).toThrow(
+      expect.objectContaining({ code: 'ZONE_IN_USE' }) as Error,
+    );
+    admin.updateShippingZone(added.id, { regions: ['Akkar'] });
+    expect(admin.getShippingZones()).toHaveLength(before.length);
+  });
+});
+
+describe('store settings', () => {
+  it('changes only what it is given, and refuses nonsense', () => {
+    const before = admin.getSettings();
+    const after = admin.updateSettings({ cartHoldMinutes: 30 });
+    expect(after).toMatchObject({ cartHoldMinutes: 30, storeName: before.storeName });
+    expect(() => admin.updateSettings({ cartHoldMinutes: 0 })).toThrow();
+    expect(() => admin.updateSettings({ loyaltyPointsPerUsd: 1.5 })).toThrow();
+    expect(admin.getSettings().cartHoldMinutes).toBe(30);
+  });
+});

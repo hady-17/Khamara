@@ -5,6 +5,7 @@ import {
   createCategorySchema,
   createProductSchema,
   createReturnSchema,
+  createShippingZoneSchema,
   createVariantSchema,
   DEFAULT_CURRENCY,
   isSystemOnlyTransition,
@@ -17,7 +18,10 @@ import {
   updateProductImageSchema,
   updateProductSchema,
   updateReturnSchema,
+  updateSettingsSchema,
+  updateShippingZoneSchema,
   updateVariantSchema,
+  type AdminShippingZone,
   type AdminProductListQuery,
   type AdminProductSummary,
   type AdjustPointsInput,
@@ -27,6 +31,7 @@ import {
   type CreateCategoryInput,
   type CreateProductInput,
   type CreateReturnInput,
+  type CreateShippingZoneInput,
   type CreateVariantInput,
   type InventoryItem,
   type InventoryListQuery,
@@ -38,6 +43,9 @@ import {
   type Paginated,
   type ProductDetail,
   type Return,
+  type StoreSettings,
+  type UpdateSettingsInput,
+  type UpdateShippingZoneInput,
   type UpdateInventoryInput,
   type UpdateOrderStatusInput,
   type UpdateProductImageInput,
@@ -631,4 +639,81 @@ export { listCustomerSummaries, getCustomerDetail };
 
 export function adjustLoyaltyPoints(userId: string, input: AdjustPointsInput): LoyaltyCard {
   return adjustCustomerPoints(userId, input);
+}
+
+// ---------- Shipping zones ----------
+
+const ZONES_KEY = 'khamara-mock-shipping';
+const readZones = () =>
+  load<AdminShippingZone[]>(ZONES_KEY, () =>
+    shippingZones.map((zone, sortOrder) => ({ ...zone, isActive: true, sortOrder })),
+  );
+
+const refused = (code: string, message: string) => new ApiRequestError(409, code, message);
+
+/** Checkout needs somewhere to deliver to, so the last active zone has to stay. */
+const needsAnotherActive = (zones: AdminShippingZone[], id: string) =>
+  !zones.some((z) => z.isActive && z.id !== id);
+
+export const getShippingZones = (): AdminShippingZone[] =>
+  readZones().sort((a, b) => a.sortOrder - b.sortOrder);
+
+export function createShippingZone(input: CreateShippingZoneInput): void {
+  const zones = readZones();
+  const sortOrder = Math.max(-1, ...zones.map((z) => z.sortOrder)) + 1;
+  zones.push({ ...createShippingZoneSchema.parse(input), id: newId(), isActive: true, sortOrder });
+  save(ZONES_KEY, zones);
+}
+
+export function updateShippingZone(id: string, input: UpdateShippingZoneInput): void {
+  const zones = readZones();
+  const zone = zones.find((z) => z.id === id);
+  if (!zone) throw notFound();
+  const patch = updateShippingZoneSchema.parse(input);
+  if (patch.isActive === false && zone.isActive && needsAnotherActive(zones, id)) {
+    throw refused('LAST_ZONE', 'At least one shipping zone has to stay active');
+  }
+  Object.assign(zone, patch);
+  save(ZONES_KEY, zones);
+}
+
+export function deleteShippingZone(id: string): void {
+  const zones = readZones();
+  const zone = zones.find((z) => z.id === id);
+  if (!zone) throw notFound();
+  if (zone.isActive && needsAnotherActive(zones, id)) {
+    throw refused('LAST_ZONE', 'At least one shipping zone has to stay active');
+  }
+  // The mock keeps no zone on its orders, so a zone counts as used when one was sent to its regions.
+  if (allOrders().some((o) => zone.regions.includes(o.addressSnapshot.region))) {
+    throw refused('ZONE_IN_USE', 'Orders used this zone. Switch it off instead');
+  }
+  save(
+    ZONES_KEY,
+    zones.filter((z) => z.id !== id),
+  );
+}
+
+// ---------- Store settings ----------
+
+const SETTINGS_KEY = 'khamara-mock-settings';
+const readSettings = () =>
+  load<StoreSettings>(SETTINGS_KEY, () => ({
+    storeName: 'Khamara',
+    cartHoldMinutes: 15,
+    loyaltyPointsPerUsd: 1,
+    defaultLocale: 'ar',
+    updatedAt: new Date().toISOString(),
+  }));
+
+export const getSettings = (): StoreSettings => readSettings();
+
+export function updateSettings(input: UpdateSettingsInput): StoreSettings {
+  const next = {
+    ...readSettings(),
+    ...updateSettingsSchema.parse(input),
+    updatedAt: new Date().toISOString(),
+  };
+  save(SETTINGS_KEY, next);
+  return next;
 }

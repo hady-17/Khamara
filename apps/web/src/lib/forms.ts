@@ -18,6 +18,10 @@ const SPECIFIC: Record<string, ErrorKey> = {
   basePrice: 'price',
   priceOverride: 'price',
   sortOrder: 'number',
+  fee: 'price',
+  estDays: 'number',
+  cartHoldMinutes: 'number',
+  loyaltyPointsPerUsd: 'number',
   initialStock: 'number',
   adjustment: 'number',
   quantity: 'number',
@@ -33,6 +37,7 @@ export function fieldErrors(
     const name = String(path.at(-1));
     // The delivery zone follows from the region, so a missing zone is a region problem.
     if (name === 'region' || name === 'shippingZoneId') errors.region = 'region';
+    else if (name === 'regions') errors.regions = 'region';
     else if (!fieldText(form, name)) errors[name] = 'required';
     else errors[name] = SPECIFIC[name] ?? 'required';
   }
