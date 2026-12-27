@@ -1535,6 +1535,15 @@ router → controller → service → validator
 
 ## Changelog
 
+### New product: stock per colour and size — December 27, 2026
+
+| Change | Reason |
+|--------|--------|
+| The admin "new product" form shows a grid with one box per colour and size; a box left empty means that combination isn't made | One shared "stock each" number meant a product couldn't start with 100 pieces of red in 56 and 50 of yellow in 55 |
+| Colours and sizes can be typed in, on top of the lists the form knows (sizes were limited to 52-58 and "One size") | Real products have other sizes, such as 55, and other colours |
+| Red and Yellow are known colours, with Arabic names and swatches | They had a neutral swatch and no Arabic name |
+| The pure logic is in `lib/variant-grid.ts`, tested in `__tests__/variant-grid.test.ts` | |
+
 ### Web-to-API integration, first pass — December 27, 2026
 
 | Change | Reason |

@@ -14,6 +14,8 @@ const COLORS: Record<string, { ar: string; hex: string }> = {
   Sand: { ar: 'رملي', hex: '#c2ab90' },
   Blush: { ar: 'وردي فاتح', hex: '#dba88f' },
   Burgundy: { ar: 'عنّابي', hex: '#4a1c2b' },
+  Red: { ar: 'أحمر', hex: '#a3202b' },
+  Yellow: { ar: 'أصفر', hex: '#e2b93b' },
 };
 
 export const COLOR_NAMES = Object.keys(COLORS);
