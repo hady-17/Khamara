@@ -27,6 +27,7 @@ class HideOnError extends Component<React.PropsWithChildren, { failed: boolean }
 export function FabricBackdrop() {
   const ref = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  const [armed, setArmed] = useState(false);
   const [visible, setVisible] = useState(true);
   const still = useMediaQuery('(prefers-reduced-motion: reduce)');
 
@@ -35,6 +36,21 @@ export function FabricBackdrop() {
     const observer = new IntersectionObserver(([entry]) => setVisible(!!entry?.isIntersecting));
     observer.observe(ref.current);
     return () => observer.disconnect();
+  }, []);
+
+  // The painted folds are the first paint. The 3D cloth starts once the page has settled,
+  // and not at all for people who asked their browser to save data.
+  useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } })
+      .connection;
+    if (connection?.saveData) return;
+    const start = () => setArmed(true);
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(start, { timeout: 2500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = setTimeout(start, 1200);
+    return () => clearTimeout(id);
   }, []);
 
   return (
@@ -46,7 +62,7 @@ export function FabricBackdrop() {
         )}
       >
         <HideOnError>
-          <FabricCanvas still={still} paused={!visible} onReady={() => setReady(true)} />
+          {armed && <FabricCanvas still={still} paused={!visible} onReady={() => setReady(true)} />}
         </HideOnError>
       </div>
     </div>

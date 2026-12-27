@@ -75,10 +75,25 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
   reactStrictMode: true,
   poweredByHeader: false,
-  headers: () => Promise.resolve([{ source: '/:path*', headers: securityHeaders }]),
+  headers: () =>
+    Promise.resolve([
+      { source: '/:path*', headers: securityHeaders },
+      // Photos and fonts in /public don't change per release. A day in the browser, and a
+      // week of showing the old copy while a new one is fetched, so repeat visits are instant.
+      {
+        source: '/:folder(images|fonts|models)/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
+        ],
+      },
+    ]),
   // Workspace packages ship TypeScript source; Next compiles them.
   transpilePackages: ['@abaya/shared'],
   images: {
+    // AVIF is about a fifth smaller than WebP for photos; browsers without it get WebP.
+    formats: ['image/avif', 'image/webp'],
+    // Product photos change rarely, so the resized copies can be kept for a day.
+    minimumCacheTTL: 86400,
     remotePatterns: supabaseUrl ? [new URL('/storage/v1/object/public/**', supabaseUrl)] : [],
   },
 };

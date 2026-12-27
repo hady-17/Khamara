@@ -139,3 +139,23 @@ for the product photos' credits. Set it to `false` to use the real API.
 
 From the repo root: `npm run dev:web`, `npm run build:web`. Inside `apps/web`: `npx tsc --noEmit`,
 `npx vitest run`. Tests live in `src/__tests__`.
+
+## Performance notes
+
+Measured on a production build with a throttled connection (150 ms latency, 1.6 Mbit/s, 4x slower CPU), median of three runs.
+
+| Page           | Largest paint before | after           |
+| -------------- | -------------------- | --------------- |
+| Home (en / ar) | 1.64 s / 2.04 s      | 1.53 s / 1.60 s |
+| Products       | 1.48 s               | 1.26 s          |
+| Product        | 1.72 s               | 1.61 s          |
+| Cart           | 1.19 s               | 1.08 s          |
+
+What helps, and what was tried and dropped:
+
+- **Photos** are served as AVIF (WebP as fallback) and kept for a day: about 30% fewer image bytes. Files in `public/images`, `fonts` and `models` are cached for a day.
+- **The 3D cloth** starts once the browser is idle, and not at all when the visitor has Data Saver on. The painted folds show first.
+- **Product page** asks for the product, shipping zones and categories at once.
+- **Navigation feedback**: `NavProgress` shows a thin bar at the top only when a click takes longer than 150 ms.
+- **Dropped:** `loading.tsx` skeletons (instant feedback, but real content arrived 170 ms to 450 ms later, because most catalogue calls are cached and fast); a fade-in on every page (it pushed home's largest paint from 1.6 s to 3.5 s); loading Arabic fonts only on Arabic pages (Next.js preloads every font a layout imports, so there is no saving; the lazy copies only added bytes).
+- **Known cost:** about 300 KB of fonts on every page, including 106 KB of Amiri. Dropping to fewer Arabic weights or a variable font would be the next saving.

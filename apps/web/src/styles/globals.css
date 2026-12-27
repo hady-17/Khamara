@@ -95,6 +95,24 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@theme {
+  --animate-nav-progress: nav-progress 2.4s cubic-bezier(0.1, 0.6, 0.2, 1) forwards;
+  @keyframes nav-progress {
+    from {
+      scale: 0.05 1;
+    }
+    to {
+      scale: 0.92 1;
+    }
+  }
+}
+
 @layer base {
   html {
     background: var(--color-ivory);

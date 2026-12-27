@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { Amiri, Commissioner, IBM_Plex_Sans_Arabic, Ibarra_Real_Nova } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { Suspense } from 'react';
+import { NavProgress } from '@/components/layout/NavProgress';
 import { resolveLocale } from '@/i18n/locale';
 import { getDirection, routing } from '@/i18n/routing';
 import '@/styles/globals.css';
@@ -72,7 +74,12 @@ export default async function LocaleLayout({ children, params }: Props) {
       className={`${commissioner.variable} ${plexArabic.variable} ${ibarra.variable} ${amiri.variable}`}
     >
       <body className="min-h-dvh font-sans antialiased">
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider>
+          <Suspense>
+            <NavProgress />
+          </Suspense>
+          {children}
+        </NextIntlClientProvider>
       </body>
     </html>
   );

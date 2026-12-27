@@ -32,14 +32,14 @@ export default async function ProductPage({ params }: Props) {
   const { locale, slug } = await params;
   setRequestLocale(resolveLocale(locale));
 
-  const product = await loadProduct(slug);
-  if (!product) notFound();
-
-  const [t, zones, tree] = await Promise.all([
+  // Everything the page needs is asked for at once; only "related" waits for the category.
+  const [product, t, zones, tree] = await Promise.all([
+    loadProduct(slug),
     getTranslations('Product'),
     getShippingZones(),
     getCategories(),
   ]);
+  if (!product) notFound();
   const category = flattenCategories(tree).find((c) => c.id === product.categoryId);
   const { data } = await getProducts(
     productListQuerySchema.parse({ category: category?.slug, pageSize: 5 }),
