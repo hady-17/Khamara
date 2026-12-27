@@ -17,6 +17,7 @@ import type { z } from 'zod';
 import { recordAudit, type Actor } from '../../lib/audit';
 import { HttpError } from '../../lib/http-error';
 import { awardOrderPoints } from '../loyalty/loyalty.service';
+import { dashboardWindow, fillDays } from './dashboard-days';
 import { adminOrderInclude, orderInclude, toAdminOrder, toOrder } from './order.mapper';
 
 // ---------- Customer ----------
@@ -199,8 +200,8 @@ export async function cancelOrder(
 
 export async function getDashboard(): Promise<Dashboard> {
   const now = new Date();
-  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-  const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
+  // The chart's 30 days (today included), and the 30 before them to compare with.
+  const { start, previousStart } = dashboardWindow(now);
 
   const excluded: OrderStatus[] = ['CANCELLED', 'RETURNED'];
 
@@ -212,7 +213,7 @@ export async function getDashboard(): Promise<Dashboard> {
         COUNT(*)::bigint AS orders
       FROM orders
       WHERE status <> ALL(${excluded}::"OrderStatus"[])
-        AND created_at >= ${thirtyDaysAgo}
+        AND created_at >= ${start}
       GROUP BY date
       ORDER BY date`,
 
@@ -220,8 +221,8 @@ export async function getDashboard(): Promise<Dashboard> {
       SELECT COALESCE(SUM(total), 0)::bigint AS total
       FROM orders
       WHERE status <> ALL(${excluded}::"OrderStatus"[])
-        AND created_at >= ${sixtyDaysAgo}
-        AND created_at < ${thirtyDaysAgo}`,
+        AND created_at >= ${previousStart}
+        AND created_at < ${start}`,
 
     prisma.order.groupBy({ by: ['status'], _count: { id: true } }),
 
@@ -239,11 +240,10 @@ export async function getDashboard(): Promise<Dashboard> {
   for (const row of rawCounts) statusCounts[row.status] = row._count.id;
 
   return {
-    days: daySales.map((r) => ({
-      date: r.date,
-      sales: Number(r.sales),
-      orders: Number(r.orders),
-    })),
+    days: fillDays(
+      daySales.map((r) => ({ date: r.date, sales: Number(r.sales), orders: Number(r.orders) })),
+      now,
+    ),
     previousSales: Number(prevSales[0]?.total ?? 0),
     statusCounts,
     recentOrders: recent.map(toOrder),

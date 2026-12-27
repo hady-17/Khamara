@@ -30,6 +30,11 @@ export function SalesChart({ days }: { days: Day[] }) {
   const best = days.reduce((max, d, i) => (d.sales > (days[max]?.sales ?? 0) ? i : max), 0);
   const shown = active === null ? undefined : days[active];
   const ordersText = (count: number) => t('orders', { count, n: String(count) });
+  // Dates under the columns. Each index once, and only those that exist, so a short run of
+  // days (a new shop) doesn't repeat a label or leave an empty one.
+  const labelled = [...new Set([0, 10, 20, days.length - 1])].filter(
+    (i) => i >= 0 && i < days.length,
+  );
 
   return (
     <figure>
@@ -99,7 +104,7 @@ export function SalesChart({ days }: { days: Day[] }) {
         </div>
 
         <div className="col-start-2 mt-2 flex justify-between text-sm text-espresso/75">
-          {[0, 10, 20, days.length - 1].map((index) => (
+          {labelled.map((index) => (
             <span key={index}>{formatDay(days[index]?.date ?? '', locale)}</span>
           ))}
         </div>
