@@ -12,12 +12,13 @@ import { ThreadedPiece } from './ThreadedPiece';
 export function CartDrawer() {
   const t = useTranslations('Cart');
   const lines = useCartStore((s) => s.lines);
+  const ready = useCartStore((s) => s.ready);
   const isOpen = useUiStore((s) => s.panel === 'cart');
   const close = useUiStore((s) => s.close);
 
   return (
     <Drawer open={isOpen} onClose={close} title={t('title')} satin>
-      {lines.length === 0 ? (
+      {!ready ? null : lines.length === 0 ? (
         <div className="pt-10">
           <EmptyCart onNavigate={close} />
         </div>

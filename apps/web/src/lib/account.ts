@@ -2,7 +2,6 @@ import type {
   Address,
   ApiSuccess,
   AuthSession,
-  Cart,
   CheckoutInput,
   CreateAddressInput,
   LoginInput,
@@ -176,35 +175,8 @@ export async function getLoyaltyCard(): Promise<LoyaltyCard> {
   return (await authed<ApiSuccess<LoyaltyCard>>('/account/loyalty')).data;
 }
 
-/**
- * Makes the customer's server cart hold exactly these lines. The server orders what's in
- * its own cart, which may still hold lines from an earlier try, and adding to a line
- * adds to its quantity, so existing lines are set rather than added to.
- */
-async function syncServerCart(lines: OrderLine[]): Promise<void> {
-  const { data: cart } = await authed<ApiSuccess<Cart>>('/cart');
-  const missing = new Map(lines.map((line) => [line.variantId, line.quantity]));
-  for (const item of cart.items) {
-    const quantity = missing.get(item.variant.id);
-    missing.delete(item.variant.id);
-    if (quantity === undefined) {
-      await authed(`/cart/items/${item.id}`, { method: 'DELETE' });
-    } else if (item.quantity !== quantity || item.holdExpiresAt === null) {
-      // Also when the hold has ended: setting the quantity holds the stock again.
-      await authed(`/cart/items/${item.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ quantity }),
-      });
-    }
-  }
-  for (const [variantId, quantity] of missing) {
-    await authed('/cart/items', post({ variantId, quantity }));
-  }
-}
-
 /** Places an order on the account. Name and phone come from the profile. */
 export async function placeOrder(input: CheckoutInput, lines: OrderLine[]): Promise<Order> {
   if (USE_MOCK) return (await mocks()).placeOrder(mockUserId(), input, lines);
-  await syncServerCart(lines);
   return (await authed<ApiSuccess<Order>>('/checkout', post(input))).data;
 }

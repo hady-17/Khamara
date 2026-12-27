@@ -18,7 +18,7 @@ import { useFormErrors } from '@/hooks/useFormErrors';
 import { useLoad } from '@/hooks/useLoad';
 import { Link } from '@/i18n/navigation';
 import { getAddresses, placeOrder, updateProfile } from '@/lib/account';
-import { placeGuestOrder, syncGuestCart, USE_MOCK } from '@/lib/api';
+import { ApiRequestError, placeGuestOrder, USE_MOCK } from '@/lib/api';
 import { fieldText } from '@/lib/forms';
 import { cx } from '@/lib/utils';
 import { subtotalOf, useCartStore } from '@/stores/cartStore';
@@ -29,10 +29,11 @@ import { OrderSummary } from './OrderSummary';
 export function CheckoutForm({ zones }: { zones: ShippingZone[] }) {
   const user = useUser();
   const isEmpty = useCartStore((s) => s.lines.length === 0);
+  const ready = useCartStore((s) => s.ready);
   const [order, setOrder] = useState<Order | null>(null);
 
   if (order) return <OrderConfirmation order={order} inAccount={!!user} />;
-  if (user === undefined) return null; // the saved cart and session aren't known yet
+  if (user === undefined || !ready) return null; // the saved cart and session aren't known yet
   if (isEmpty) return <EmptyCart />;
   return user ? (
     <MemberCheckout key={user.id} user={user} zones={zones} onPlaced={setOrder} />
@@ -59,8 +60,9 @@ function CheckoutFields({
   const t = useTranslations('Checkout');
   const lines = useCartStore((s) => s.lines);
   const clearCart = useCartStore((s) => s.clear);
+  const refreshCart = useCartStore((s) => s.refresh);
   const { check, clearOnInput, field, hasErrors } = useFormErrors();
-  const [status, setStatus] = useState<'idle' | 'sending' | 'failed'>('idle');
+  const [status, setStatus] = useState<'idle' | 'sending' | 'failed' | 'changed'>('idle');
 
   // The saved address the fields start from; undefined for a blank one.
   const [saved, setSaved] = useState(() => addresses.find((a) => a.isDefault) ?? addresses[0]);
@@ -105,6 +107,7 @@ function CheckoutFields({
 
     setStatus('sending');
     try {
+      // On mock data the order is made from these lines; on the server, from the server cart.
       const items = lines.map((l) => ({ variantId: l.variant.id, quantity: l.quantity }));
       const { contact, address, shippingZoneId, notes } = input;
       const expectedTotal = zone ? subtotalOf(lines) + zone.fee : undefined;
@@ -117,15 +120,21 @@ function CheckoutFields({
         }
         order = await placeOrder({ address, shippingZoneId, notes, contact, expectedTotal }, items);
       } else {
-        // Sync the browser cart to the server and get back a real session ID.
-        const sessionId = USE_MOCK ? input.sessionId : await syncGuestCart(items);
+        const sessionId = USE_MOCK ? input.sessionId : useCartStore.getState().sessionId;
+        if (!sessionId) throw new ApiRequestError(409, 'CART_EMPTY', 'The cart is empty');
         order = await placeGuestOrder({ ...input, sessionId, expectedTotal }, items);
       }
       onPlaced(order);
       clearCart();
       window.scrollTo({ top: 0 });
-    } catch {
-      setStatus('failed');
+    } catch (error) {
+      // Stock or a price moved while they were typing: show them the cart as it is now.
+      const code = error instanceof ApiRequestError ? error.code : '';
+      const changed = ['OUT_OF_STOCK', 'ITEM_UNAVAILABLE', 'TOTAL_CHANGED', 'CART_EMPTY'].includes(
+        code,
+      );
+      if (changed) void refreshCart();
+      setStatus(changed ? 'changed' : 'failed');
     }
   }
 
@@ -246,7 +255,11 @@ function CheckoutFields({
           <div className="bg-kraft px-6 pt-6 torn-edge sm:px-7">
             <OrderSummary lines={lines} zone={zone} />
             <p role="alert" className="mt-4 min-h-6 font-medium text-burgundy">
-              {status === 'failed' ? t('failed') : hasErrors && t('errorSummary')}
+              {status === 'failed'
+                ? t('failed')
+                : status === 'changed'
+                  ? t('cartChanged')
+                  : hasErrors && t('errorSummary')}
             </p>
             <Button type="submit" disabled={status === 'sending'} className="mt-2 w-full">
               {status === 'sending' ? t('placing') : t('place')}

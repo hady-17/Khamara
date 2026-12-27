@@ -1,8 +1,6 @@
 import {
-  CART_SESSION_HEADER,
   type ApiError,
   type ApiSuccess,
-  type Cart,
   type CategoryNode,
   type GuestCheckoutInput,
   type Order,
@@ -101,30 +99,6 @@ export async function getShippingZones(): Promise<ShippingZone[]> {
 }
 
 export type OrderLine = { variantId: string; quantity: number };
-
-/**
- * Pushes each cart line to the server one by one and returns the session ID of
- * the resulting server cart. Used by guest checkout to get a valid sessionId.
- * Always creates a fresh cart (no session sent for the first item).
- */
-export async function syncGuestCart(lines: OrderLine[]): Promise<string> {
-  if (!lines.length) throw new Error('Cart is empty');
-  let sessionId: string | null = null;
-  for (const line of lines) {
-    const headers: Record<string, string> = {};
-    if (sessionId) headers[CART_SESSION_HEADER] = sessionId;
-    const cart = (
-      await request<ApiSuccess<Cart>>('/cart/items', {
-        method: 'POST',
-        body: JSON.stringify({ variantId: line.variantId, quantity: line.quantity }),
-        headers,
-      })
-    ).data;
-    sessionId = cart.sessionId;
-  }
-  if (!sessionId) throw new Error('Server did not return a cart session');
-  return sessionId;
-}
 
 /**
  * Places a guest order. The API reads the items from the server-side cart. The

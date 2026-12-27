@@ -48,6 +48,11 @@ export function HangingPiece({ line, index }: { line: CartLine; index: number })
             <p className="mt-1 mb-3 text-lg font-medium">
               <Price amount={piece.total} />
             </p>
+            {piece.shortTo !== null && (
+              <p role="alert" className="mb-2 text-sm font-medium text-burgundy">
+                {t('short', { count: piece.shortTo, n: String(piece.shortTo) })}
+              </p>
+            )}
             <div>
               <QuantityStepper line={line} name={piece.name} />
             </div>

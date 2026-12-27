@@ -13,7 +13,9 @@ import { HangingPiece } from './HangingPiece';
 export function CartPage() {
   const t = useTranslations('Cart');
   const lines = useCartStore((s) => s.lines);
-  const hydrated = useHydrated(); // until then the saved cart isn't known
+  // Until the saved cart and the server have answered, an empty cart would be a guess.
+  const ready = useCartStore((s) => s.ready);
+  const hydrated = useHydrated() && ready;
 
   return (
     <section className="relative isolate min-h-[calc(100svh-5rem)] overflow-x-clip bg-forest text-ivory">

@@ -39,27 +39,37 @@ export function ProductView({ product, children }: Props) {
   const images = product.images.filter((i) => !i.variantId || ids.has(i.variantId));
 
   const add = useCartStore((s) => s.add);
-  const inCart = useCartStore(
-    (s) => s.lines.find((l) => l.variant.id === selected?.id)?.quantity ?? 0,
-  );
+  const line = useCartStore((s) => s.lines.find((l) => l.variant.id === selected?.id));
+  const inCart = line?.quantity ?? 0;
+  // What went wrong with the last try, for the piece it was about.
+  const [problem, setProblem] = useState<{ variantId: string; code: string } | null>(null);
+  const [adding, setAdding] = useState(false);
   const openPanel = useUiStore((s) => s.open);
-  const isFull = selected !== undefined && inCart >= maxQuantity(selected);
+  const isFull = selected !== undefined && inCart >= maxQuantity(selected, line);
 
-  function addToCart() {
+  async function addToCart() {
     if (!selected) {
       setAskForSize(true);
       return;
     }
     const { id, slug, nameEn, nameAr, basePrice, categoryId, inStock } = product;
-    add(
+    setAdding(true);
+    setProblem(null);
+    const result = await add(
       // The cart shows the photo of the colour that was chosen.
       { id, slug, nameEn, nameAr, basePrice, categoryId, inStock, images: images.slice(0, 2) },
       selected,
     );
-    openPanel('cart');
+    setAdding(false);
+    if (result.ok) openPanel('cart');
+    else setProblem({ variantId: selected.id, code: result.code });
   }
 
   function note() {
+    if (problem && problem.variantId === selected?.id) {
+      if (problem.code === 'CART_LIMIT') return t('maxInCart');
+      return problem.code === 'OUT_OF_STOCK' ? t('notEnough') : t('addFailed');
+    }
     if (isFull) return t('maxInCart');
     if (!selected) return askForSize && !soldOut ? t('chooseSize') : null;
     const left = selected.availableQuantity;
@@ -92,7 +102,11 @@ export function ProductView({ product, children }: Props) {
           <p aria-live="polite" className="mb-3 min-h-6 font-medium text-burgundy">
             {note()}
           </p>
-          <Button onClick={addToCart} disabled={soldOut || isFull} className="w-full">
+          <Button
+            onClick={() => void addToCart()}
+            disabled={soldOut || isFull || adding}
+            className="w-full"
+          >
             {soldOut ? t('soldOut') : t('add')}
           </Button>
         </div>

@@ -43,6 +43,11 @@ export function ThreadedPiece({ line, onNavigate }: Props) {
             <span className="text-espresso/80">{piece.details}</span>
             <Price amount={piece.total} className="font-medium" />
           </p>
+          {piece.shortTo !== null && (
+            <p role="alert" className="mt-1 text-sm font-medium text-burgundy">
+              {t('short', { count: piece.shortTo, n: String(piece.shortTo) })}
+            </p>
+          )}
           <div className="mt-auto flex items-center justify-between pt-2">
             <QuantityStepper line={line} name={piece.name} />
             <button

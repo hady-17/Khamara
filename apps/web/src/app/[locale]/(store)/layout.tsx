@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { CartDrawer } from '@/components/cart/CartDrawer';
+import { CartSync } from '@/components/cart/CartSync';
 import { Footer } from '@/components/layout/Footer';
 import { Header } from '@/components/layout/Header';
 import { MobileNav } from '@/components/layout/MobileNav';
@@ -28,6 +29,7 @@ export default async function StoreLayout({ children, params }: Props) {
       <Footer categories={categories} />
       <MobileNav categories={categories} />
       <CartDrawer />
+      <CartSync />
     </div>
   );
 }

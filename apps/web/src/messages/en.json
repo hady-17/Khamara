@@ -82,6 +82,8 @@
     "add": "Add to cart",
     "soldOut": "Sold out",
     "maxInCart": "Everything we have in this size is already in your cart",
+    "notEnough": "There aren’t enough of this size left to add more",
+    "addFailed": "We couldn’t add it. Try again in a moment",
     "delivery": "Delivery and payment",
     "deliveryText": "Pay in cash when your order arrives.",
     "related": "You may also like"
@@ -102,7 +104,8 @@
     "ticket": "Your order",
     "piecesCount": "{count, plural, one {1 piece} other {{n} pieces}}",
     "continue": "Keep browsing",
-    "viewAll": "See it on the rail"
+    "viewAll": "See it on the rail",
+    "short": "{count, plural, one {Only 1 left. Lower the quantity or remove it.} other {Only {n} left. Lower the quantity or remove it.}}"
   },
   "Checkout": {
     "title": "Checkout",
@@ -129,6 +132,7 @@
     "placing": "Placing order…",
     "errorSummary": "Check the highlighted fields.",
     "failed": "We couldn’t place your order. Check your cart and try again.",
+    "cartChanged": "Something in your cart changed while you were checking out, so we’ve updated it. Please look it over and try again.",
     "confirmedTitle": "Thank you, {name}",
     "confirmedText": "Your order number is <number></number>. We’ll call <phone></phone> to arrange delivery.",
     "deliverTo": "Delivering to",

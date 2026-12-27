@@ -1012,7 +1012,7 @@ export async function getProducts() {
 
 | Store | Library | Purpose |
 |-------|---------|---------|
-| Cart | Zustand + persist | Cart items, quantities, totals |
+| Cart | Zustand + persist | A copy of the cart on the server (`/api/cart`), and a guest's session id. On mock data, the cart itself in `localStorage` |
 | Auth | Zustand | User session, tokens |
 | UI | Zustand | Modals, sidebar, locale |
 
@@ -1187,8 +1187,8 @@ Logs one line per request: method, URL, status code, response time, content leng
 - [ ] Wire all API calls in frontend
 - [ ] Supabase Auth integration (social login, OTP)
 - [x] Supabase Storage integration (product images)
-- [ ] Guest-to-user cart merge flow
-- [ ] Real-time stock validation on checkout
+- [x] Guest-to-user cart merge flow
+- [x] Real-time stock validation on checkout
 - [ ] Admin PIN verification flow
 - [ ] End-to-end order flow testing
 
@@ -1538,6 +1538,17 @@ router → controller → service → validator
 ---
 
 ## Changelog
+
+### Storefront cart on the server — December 28, 2026
+
+| Change | Reason |
+|--------|--------|
+| The cart store (`stores/cartStore.ts`) mirrors `/api/cart` instead of keeping the cart in `localStorage`; on mock data it works as before. Guests keep only the session id the server gave them | Stock is held for the time the cart is open, and the cart follows the customer from device to device |
+| Cart changes run one at a time, in order (`lib/cart.ts` makes the calls) | Two quick taps, without a session yet, would make two carts |
+| Signing in merges the guest cart into the customer's (`POST /api/cart/merge`); signing out empties the screen and leaves their cart on the server | Nothing a guest added is lost by signing in |
+| The cart loads on every page, and again when the tab comes back (`CartSync`) | Holds run out while a tab sits open; the API lets go of them when the cart is read |
+| A line whose hold ended and that has too few pieces left shows "Only N left"; the product page says when there aren't enough to add | The API refuses these at checkout; the customer should know before then |
+| Checkout orders what is in the server cart: guests send their session id, customers nothing. If stock or the price changed, the cart is reloaded and the customer is told | Replaces `syncGuestCart` and `syncServerCart`, which copied the browser cart to the server just before ordering |
 
 ### PIN and reason for changing products — December 28, 2026
 

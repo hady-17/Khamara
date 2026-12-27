@@ -21,7 +21,7 @@ export function QuantityStepper({ line, name }: { line: CartLine; name: string }
         className={step}
         aria-label={t('decrease')}
         disabled={quantity <= 1}
-        onClick={() => setQuantity(variant.id, quantity - 1)}
+        onClick={() => void setQuantity(variant.id, quantity - 1)}
       >
         <MinusIcon className="size-4" />
       </button>
@@ -32,8 +32,8 @@ export function QuantityStepper({ line, name }: { line: CartLine; name: string }
         type="button"
         className={step}
         aria-label={t('increase')}
-        disabled={quantity >= maxQuantity(variant)}
-        onClick={() => setQuantity(variant.id, quantity + 1)}
+        disabled={quantity >= maxQuantity(variant, line)}
+        onClick={() => void setQuantity(variant.id, quantity + 1)}
       >
         <PlusIcon className="size-4" />
       </button>
