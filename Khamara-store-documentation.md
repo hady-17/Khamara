@@ -683,8 +683,8 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `GET` | `/api/products/search?q=` | Full-text search |
 | `GET` | `/api/categories` | Category tree |
 | `GET` | `/api/categories/:slug/products` | Products by category |
-| `GET` | `/api/bundles` | Active bundles |
-| `GET` | `/api/bundles/:slug` | Bundle detail |
+| `GET` | `/api/bundles` | Bundles on show: switched on, with every product in them on too. Each has its pieces (as product cards, with quantities), the set price (`subtotal`, `discount`, `total`, from each product's `basePrice`; a size or colour with its own price isn't counted) and whether every piece is in stock |
+| `GET` | `/api/bundles/:slug` | One bundle, as above. 404 if it doesn't exist or isn't on show |
 | `GET` | `/api/shipping-zones` | Available shipping zones |
 
 **Catalog query rules** (schemas in `packages/shared/src/schemas/product.schema.ts`):
@@ -792,7 +792,11 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `GET` | `/api/admin/dashboard` | Last 30 days of sales by UTC day, previous 30 days' sales, order counts per status, 10 recent orders (needs `dashboard:read`) |
 | `CRUD` | `/api/admin/products` | Product management |
 | `CRUD` | `/api/admin/categories` | Category management |
-| `CRUD` | `/api/admin/bundles` | Bundle management |
+| `GET` | `/api/admin/bundles` | Every bundle, switched off ones too, with whether it is `isVisible` and whether each product is on (`bundles:read`) |
+| `GET` | `/api/admin/bundles/:id` | One bundle |
+| `POST` | `/api/admin/bundles` | Add one (`bundles:write`): `slug`, names, `discountType` (`PERCENTAGE` 1-100, or `FIXED` in cents) with `discountValue`, `isActive`, and at least two different `items` (`productId`, `quantity` up to 10; up to 12 products). A fixed discount must be less than what the pieces cost together. A used slug is 409 |
+| `PATCH` | `/api/admin/bundles/:id` | Change some fields. Sending `items` replaces the whole list. The discount is checked against the type and products it ends up with |
+| `DELETE` | `/api/admin/bundles/:id` | Delete a bundle; its products stay. All changes are in the audit log. None needs the PIN, as bundles aren't charged for yet |
 | `GET` | `/api/admin/orders` | All orders (`?page&pageSize&status&q`; `q` matches order number, email, name) |
 | `GET` | `/api/admin/orders/:id` | Order detail with email, cancel reason and status history |
 | `POST` | `/api/admin/orders` | Enter an order taken by phone or in person, for an account (`customerId`) or a guest (`guest`). Cash on delivery; takes stock like checkout |
@@ -1148,7 +1152,7 @@ Logs one line per request: method, URL, status code, response time, content leng
 - [x] Checkout flow (address form, shipping selection, COD confirmation)
 - [ ] Auth pages (login, register, social login UI) (login, register and password reset are built; the social login buttons are not)
 - [x] Customer account pages (profile, orders, addresses, loyalty)
-- [ ] Admin dashboard shell + all admin pages (everything except bundles)
+- [x] Admin dashboard shell + all admin pages
 - [ ] Responsive design + RTL verification
 
 ### Phase 3 — Backend API (Week 6-8)
@@ -1162,7 +1166,7 @@ Logs one line per request: method, URL, status code, response time, content leng
   - [x] Products, Categories: public read
   - [x] Products, Categories: admin CRUD
   - [x] Product image upload (Supabase Storage)
-  - [ ] Bundles (CRUD + public read)
+  - [x] Bundles (CRUD + public read)
   - [x] Cart (add/update/remove + stock hold + guest merge)
   - [x] Auth: register, login, refresh, logout, RBAC middleware
   - [x] Auth: password reset
@@ -1539,6 +1543,17 @@ router → controller → service → validator
 ---
 
 ## Changelog
+
+### Bundles — December 27, 2026
+
+| Change | Reason |
+|--------|--------|
+| Added `modules/bundle/` (public read, admin CRUD), `bundle.schema.ts` and `bundlePricing()` in `@abaya/shared`, replacing unused bundle stubs in `product.schema.ts` | The roadmap's last API module without code. Prices come from one function, so the API, the mocks and the pages agree |
+| The shop shows bundles on `/bundles` and `/bundles/:slug`; each piece links to its product page. **The cart is unchanged**: the set price is shown, but checkout charges each piece's own price, and the bundle page says so | Decided to show bundles first. Applying the discount in the cart is a separate piece of work (one line per bundle, or a discount on the products) |
+| A bundle shows when it and every product in it are on. A fixed discount must stay under what the pieces cost together, and the shown discount is held to the subtotal if a price later drops | A bundle can't be free or go negative, whatever happens to prices |
+| Admin page `/admin/bundles` (add, change, switch off, delete; a product can be chosen once) and a "Bundles" link in the footer and mobile menu, shown only when there are bundles | The header's links were left alone: its width was being adjusted |
+| Bundles need no PIN, unlike products and stock | They don't affect what a customer is charged yet. Add the PIN and reason when the cart applies the discount |
+| 72 new tests: pricing and input rules (shared), the discount and replace-all rules against a fake database, routes and permissions, mocks | The service's rules run in one transaction, so they are tested against a stand-in rather than a real database. The public list query was run once against the real schema (no bundles exist there yet); the admin writes were not |
 
 ### End-to-end run against real Supabase — December 28, 2026
 
