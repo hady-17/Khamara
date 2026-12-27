@@ -1,5 +1,10 @@
 import { Prisma, prisma } from '@abaya/db';
-import type { Role, createRoleSchema, updateRoleSchema } from '@abaya/shared';
+import {
+  isPermission,
+  type Role,
+  type createRoleSchema,
+  type updateRoleSchema,
+} from '@abaya/shared';
 import type { z } from 'zod';
 import { recordAudit, type Actor } from '../../lib/audit';
 import { HttpError } from '../../lib/http-error';
@@ -70,7 +75,10 @@ export async function updateRole(
       const before = await tx.roleGroup.findUnique({ where: { id } });
       if (!before) throw HttpError.notFound();
       if (before.isSystem) throw new HttpError(409, 'ROLE_LOCKED', 'This built-in role is fixed');
-      if (permissions) assertHolds(await permissionsOf(tx, actor.adminId), permissions);
+      // A role stronger than the admin's own is out of their reach, as with admin accounts.
+      const held = await permissionsOf(tx, actor.adminId);
+      assertHolds(held, before.permissions.filter(isPermission));
+      if (permissions) assertHolds(held, permissions);
       const updated = await tx.roleGroup.update({
         where: { id },
         data: { ...(name && { name }), ...(permissions && { permissions: tidy(permissions) }) },
@@ -97,6 +105,7 @@ export async function deleteRole(id: string, pin: string, actor: Actor): Promise
     const role = await tx.roleGroup.findUnique({ where: { id }, include });
     if (!role) throw HttpError.notFound();
     if (role.isSystem) throw new HttpError(409, 'ROLE_LOCKED', 'This built-in role is fixed');
+    assertHolds(await permissionsOf(tx, actor.adminId), role.permissions.filter(isPermission));
     if (role._count.users) {
       throw new HttpError(409, 'ROLE_IN_USE', 'Accounts still have this role. Move them first');
     }
