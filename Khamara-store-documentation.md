@@ -1150,7 +1150,7 @@ Logs one line per request: method, URL, status code, response time, content leng
 - [ ] Category pages with tree navigation (the category tree is a filter on the products page; there are no separate category pages)
 - [x] Cart drawer + cart page
 - [x] Checkout flow (address form, shipping selection, COD confirmation)
-- [ ] Auth pages (login, register, social login UI) (login, register and password reset are built; the social login buttons are not)
+- [x] Auth pages (login, register, password reset). Social login buttons are in Future Phases
 - [x] Customer account pages (profile, orders, addresses, loyalty)
 - [x] Admin dashboard shell + all admin pages
 - [ ] Responsive design + RTL verification
@@ -1170,7 +1170,6 @@ Logs one line per request: method, URL, status code, response time, content leng
   - [x] Cart (add/update/remove + stock hold + guest merge)
   - [x] Auth: register, login, refresh, logout, RBAC middleware
   - [x] Auth: password reset
-  - [ ] Auth: phone OTP, Google/Apple
   - [x] Checkout (order creation, stock conversion, COD)
   - [x] Orders (listing, detail, status updates)
   - [x] Inventory (stock management)
@@ -1181,8 +1180,6 @@ Logs one line per request: method, URL, status code, response time, content leng
   - [x] Admin dashboard (stats queries)
   - [x] Roles + settings
 - [x] Cart-hold expiry job
-- [ ] BullMQ workers: order processing, notifications
-- [ ] Error handling + Sentry integration
 
 ### Phase 4 — Integration (Week 9-10)
 
@@ -1190,7 +1187,6 @@ Logs one line per request: method, URL, status code, response time, content leng
 
 - [x] Switch `NEXT_PUBLIC_USE_MOCK=false`
 - [x] Wire all API calls in frontend
-- [ ] Supabase Auth integration (social login, OTP)
 - [x] Supabase Storage integration (product images)
 - [x] Guest-to-user cart merge flow
 - [x] Real-time stock validation on checkout
@@ -1211,20 +1207,26 @@ Logs one line per request: method, URL, status code, response time, content leng
 
 ### Phase 6 — Deployment & Launch (Week 13-14)
 
-**Goal:** Production deployment, monitoring active.
+**Goal:** Production deployment of the first launch: email and password sign-in, cash on delivery, no background jobs.
 
-- [ ] GitHub Actions CI/CD pipelines configured
+- [ ] GitHub Actions CI/CD pipelines configured (CI written in `.github/workflows/ci.yml`: lint, format, types, unit tests, build, integration on Postgres 16, Chrome browser tests; not yet seen running on GitHub; deployment steps wait for Vercel and the API host)
 - [ ] Deploy Next.js to Vercel (production)
 - [ ] Deploy Express API to Railway or Render
 - [ ] Supabase project promotion (staging → production)
-- [ ] Upstash Redis production instance
-- [ ] Sentry production project + alerts
 - [ ] Domain + SSL setup
 - [ ] Final smoke tests in production
 - [ ] Launch
 
 ### Future Phases
 
+Moved out of the first launch, which ships with email and password sign-in and cash on delivery:
+
+- **Phone OTP sign-in** (Twilio via Supabase Auth)
+- **Google and Apple sign-in**, with the social login buttons on the sign-in pages
+- **Background jobs (BullMQ workers)** for order processing and notifications, and the Upstash Redis instance they need
+- **Order notifications** (confirmation by email or SMS)
+- **Error monitoring (Sentry)**: project, alerts and the API and web integrations
+- **Bundles in the cart**: applying the set price at checkout (the shop shows bundles, but each piece is still charged on its own)
 - **Whish Money payment integration**
 - **VAT / tax support**
 - **ERP and analytics integrations**
