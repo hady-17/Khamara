@@ -79,6 +79,11 @@ const PIN_KEY = 'khamara-mock-pin';
 const DEFAULT_PIN = '1234';
 const currentPin = () => localStorage.getItem(PIN_KEY) ?? DEFAULT_PIN;
 
+/** Throws what the API does for a wrong PIN. */
+export function verifyMockPin(pin: string): void {
+  if (pin !== currentPin()) throw wrongPin();
+}
+
 export function setAdminPin({ pin, currentPin: given }: SetPinInput): void {
   if (given !== currentPin()) throw wrongPin();
   localStorage.setItem(PIN_KEY, pin);

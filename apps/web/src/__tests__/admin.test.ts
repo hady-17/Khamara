@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseCount, parsePrice, priceText, toSlug } from '../lib/forms';
+import { ALL_PERMISSIONS } from '@abaya/shared';
+import { listCustomerSummaries } from '../mocks/account';
 import * as admin from '../mocks/admin';
+import * as team from '../mocks/team';
 import { placeGuestOrder } from '../mocks/orders';
 
 // The mock admin keeps its data in localStorage, which Node doesn't have.
@@ -165,5 +168,92 @@ describe('audit log', () => {
   it('links to orders and products that exist', () => {
     const order = admin.listAuditLog({ entity: 'order' }).data[0]!;
     expect(() => admin.getOrder(order.entityId!)).not.toThrow();
+  });
+});
+
+describe('roles and admin accounts', () => {
+  const PIN = '1234';
+  const code = (c: string) => expect.objectContaining({ code: c }) as Error;
+  const owner = () => {
+    const [first] = team.listStaff();
+    return { id: first!.id, permissions: ALL_PERMISSIONS };
+  };
+  const roleNamed = (name: string) => team.listRoles().find((r) => r.name === name)!;
+
+  it('starts with a locked Owner role and one owner', () => {
+    const [builtIn] = team.listRoles();
+    expect(builtIn).toMatchObject({ name: 'Owner', isSystem: true, userCount: 1 });
+    expect(team.listStaff()).toHaveLength(1);
+    expect(() => team.updateRole(builtIn!.id, { name: 'Boss', pin: PIN }, owner())).toThrow(
+      code('ROLE_LOCKED'),
+    );
+    expect(() => team.deleteRole(builtIn!.id, PIN)).toThrow(code('ROLE_LOCKED'));
+  });
+
+  it('asks for the PIN, and refuses a name that is taken', () => {
+    const input = { name: 'Packer', permissions: ['orders:read'], pin: '9999' };
+    expect(() => team.createRole(input, owner())).toThrow(code('INVALID_PIN'));
+    team.createRole({ ...input, pin: PIN }, owner());
+    expect(roleNamed('Packer').permissions).toEqual(['orders:read']);
+    expect(() => team.createRole({ ...input, name: 'packer', pin: PIN }, owner())).toThrow(
+      code('NAME_TAKEN'),
+    );
+  });
+
+  it('only hands out what the admin holds', () => {
+    const limited = { id: 'x', permissions: ['orders:write'] };
+    const wanted = { name: 'Sneaky', permissions: ['settings:write'], pin: PIN };
+    expect(() => team.createRole(wanted, limited)).toThrow(code('CANNOT_GRANT'));
+    // write includes read
+    team.createRole({ ...wanted, name: 'Fine', permissions: ['orders:read'] }, limited);
+  });
+
+  it('keeps a role that accounts still have', () => {
+    const manager = roleNamed('Order manager');
+    team.grantRole({ email: 'demo@khamara.test', roleId: manager.id, pin: PIN }, owner());
+    expect(roleNamed('Order manager').userCount).toBe(1);
+    expect(() => team.deleteRole(manager.id, PIN)).toThrow(code('ROLE_IN_USE'));
+  });
+
+  it('gives and takes away access to an account', () => {
+    const demo = () => listCustomerSummaries().some((c) => c.email === 'demo@khamara.test');
+    const manager = roleNamed('Order manager');
+    const grant = (email: string) =>
+      team.grantRole({ email, roleId: manager.id, pin: PIN }, owner());
+    expect(demo()).toBe(true);
+    expect(() => grant('nobody@khamara.test')).toThrow(code('USER_NOT_FOUND'));
+    grant('demo@khamara.test');
+    expect(() => grant('DEMO@khamara.test')).toThrow(code('ALREADY_STAFF'));
+    expect(team.listStaff().map((s) => s.email)).toContain('demo@khamara.test');
+    // Staff are not customers.
+    expect(demo()).toBe(false);
+
+    const member = team.listStaff().find((s) => s.email === 'demo@khamara.test')!;
+    expect(member).toMatchObject({ isActive: true, hasPin: false });
+    team.updateStaff(member.id, { isActive: false, pin: PIN }, owner());
+    expect(team.listStaff().find((s) => s.id === member.id)?.isActive).toBe(false);
+    team.revokeStaff(member.id, PIN, owner());
+    expect(team.listStaff()).toHaveLength(1);
+    expect(demo()).toBe(true);
+  });
+
+  it('never lets anyone change their own account, or remove the last owner', () => {
+    const me = owner();
+    expect(() => team.updateStaff(me.id, { isActive: false, pin: PIN }, me)).toThrow(
+      code('SELF_CHANGE'),
+    );
+    const second = roleNamed('Owner');
+    team.grantRole({ email: 'demo@khamara.test', roleId: second.id, pin: PIN }, me);
+    const other = team.listStaff().find((s) => s.id !== me.id)!;
+    // The second owner switches the first off; now they are the only one left.
+    team.updateStaff(
+      me.id,
+      { isActive: false, pin: PIN },
+      { id: other.id, permissions: ALL_PERMISSIONS },
+    );
+    expect(() => team.revokeStaff(other.id, PIN, me)).toThrow(code('LAST_OWNER'));
+    expect(() => team.updateStaff(other.id, { isActive: false, pin: PIN }, me)).toThrow(
+      code('LAST_OWNER'),
+    );
   });
 });

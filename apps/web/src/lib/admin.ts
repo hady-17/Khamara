@@ -1,5 +1,11 @@
 import type {
   AdminOrder,
+  CreateRoleInput,
+  GrantRoleInput,
+  Role,
+  StaffMember,
+  UpdateRoleInput,
+  UpdateStaffInput,
   AuditEntry,
   AuditLogQuery,
   AdminShippingZone,
@@ -42,11 +48,19 @@ import type {
 export type { CustomerDetail, CustomerSummary, ManualOrderInput };
 import { authed } from './account';
 import { toQuery, USE_MOCK } from './api';
+import { useAuthStore } from '../stores/authStore';
 
 // Everything the admin screens load and change. Browser only.
 
 const mocks = () => import('../mocks/admin');
-const send = (method: 'POST' | 'PATCH' | 'PUT', body: unknown) => ({
+const teamMocks = () => import('../mocks/team');
+
+/** Who is signed in. The mock has no tokens to tell it. */
+const actor = () => {
+  const user = useAuthStore.getState().session?.user;
+  return { id: user?.id ?? '', permissions: user?.permissions ?? [] };
+};
+const send = (method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', body: unknown) => ({
   method,
   body: JSON.stringify(body),
 });
@@ -310,4 +324,47 @@ export async function updateSettings(input: UpdateSettingsInput): Promise<StoreS
 export async function listAuditLog(query: AuditLogQuery): Promise<Paginated<AuditEntry>> {
   if (USE_MOCK) return (await mocks()).listAuditLog(query);
   return authed(`/admin/audit-log?${toQuery(query)}`);
+}
+
+// ---------- Roles and admin accounts ----------
+// Every change needs the signed-in admin's PIN.
+
+export async function listRoles(): Promise<Role[]> {
+  if (USE_MOCK) return (await teamMocks()).listRoles();
+  return data(authed('/admin/roles'));
+}
+
+export async function createRole(input: CreateRoleInput): Promise<void> {
+  if (USE_MOCK) return (await teamMocks()).createRole(input, actor());
+  await authed('/admin/roles', send('POST', input));
+}
+
+export async function updateRole(id: string, input: UpdateRoleInput): Promise<void> {
+  if (USE_MOCK) return (await teamMocks()).updateRole(id, input, actor());
+  await authed(`/admin/roles/${id}`, send('PATCH', input));
+}
+
+export async function deleteRole(id: string, pin: string): Promise<void> {
+  if (USE_MOCK) return (await teamMocks()).deleteRole(id, pin);
+  await authed(`/admin/roles/${id}`, send('DELETE', { pin }));
+}
+
+export async function listStaff(): Promise<StaffMember[]> {
+  if (USE_MOCK) return (await teamMocks()).listStaff();
+  return data(authed('/admin/users'));
+}
+
+export async function grantRole(input: GrantRoleInput): Promise<void> {
+  if (USE_MOCK) return (await teamMocks()).grantRole(input, actor());
+  await authed('/admin/users', send('POST', input));
+}
+
+export async function updateStaff(id: string, input: UpdateStaffInput): Promise<void> {
+  if (USE_MOCK) return (await teamMocks()).updateStaff(id, input, actor());
+  await authed(`/admin/users/${id}`, send('PATCH', input));
+}
+
+export async function revokeStaff(id: string, pin: string): Promise<void> {
+  if (USE_MOCK) return (await teamMocks()).revokeStaff(id, pin, actor());
+  await authed(`/admin/users/${id}`, send('DELETE', { pin }));
 }

@@ -243,7 +243,7 @@ export type CustomerSummary = {
 export function listCustomerSummaries(q?: string): CustomerSummary[] {
   const countable: OrderStatus[] = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED'];
   return readAll()
-    .filter((a) => a.profile.email !== OWNER_EMAIL)
+    .filter((a) => a.profile.email !== OWNER_EMAIL && a.profile.permissions.length === 0)
     .map((a) => ({
       id: a.profile.id,
       fullName: a.profile.fullName,
@@ -309,4 +309,40 @@ export const placeOrder = (userId: string, input: CheckoutInput, lines: OrderLin
     };
     account.orders = [order, ...account.orders];
     return order;
+  });
+
+// ---------- Admin: who has a role ----------
+
+export type AccountSummary = {
+  id: string;
+  fullName: string;
+  email: string | null;
+  phone: string | null;
+};
+
+const summary = ({ profile: p }: Account): AccountSummary => ({
+  id: p.id,
+  fullName: p.fullName,
+  email: p.email,
+  phone: p.phone,
+});
+
+/** The store's owner, who the mock staff list starts with. */
+export const ownerSummary = (): AccountSummary =>
+  summary(readAll().find((a) => a.profile.email === OWNER_EMAIL) ?? ownerAccount());
+
+export const accountById = (id: string): AccountSummary | undefined => {
+  const found = readAll().find((a) => a.profile.id === id);
+  return found && summary(found);
+};
+
+export const accountByEmail = (email: string): AccountSummary | undefined => {
+  const found = readAll().find((a) => a.profile.email?.toLowerCase() === email.toLowerCase());
+  return found && summary(found);
+};
+
+/** What the account may do in the admin, as of its next sign-in. */
+export const setAccountPermissions = (userId: string, permissions: string[]): void =>
+  withAccount(userId, (a) => {
+    a.profile.permissions = permissions;
   });
