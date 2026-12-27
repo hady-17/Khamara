@@ -80,7 +80,7 @@ Password reset, phone codes and Google/Apple sign-in are not built yet.
 | Method | Path              | Notes                                                   |
 | ------ | ----------------- | ------------------------------------------------------- |
 | GET    | `/cart`           | Returns the cart and `sessionId` for guests             |
-| POST   | `/cart/items`     | `{ variantId, quantity }`; takes a timed stock hold     |
+| POST   | `/cart/items`     | `{ variantId, quantity }`; holds stock (customers only) |
 | PATCH  | `/cart/items/:id` | Change quantity                                         |
 | DELETE | `/cart/items/:id` |                                                         |
 | POST   | `/cart/merge`     | Auth. Moves a guest cart into the account after sign-in |

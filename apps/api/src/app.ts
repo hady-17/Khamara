@@ -4,6 +4,7 @@ import express, { Router } from 'express';
 import helmet from 'helmet';
 import { httpLogger } from '@abaya/logger';
 import { corsOptions } from './config/cors';
+import { env } from './config/env';
 import { apiLimiter } from './config/rate-limit';
 import { errorHandler, notFound } from './middleware/error-handler';
 import { logger } from './lib/logger';
@@ -23,7 +24,8 @@ export function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
-  app.set('trust proxy', 1); // behind Railway/Render proxy: real client IP for rate limiting
+  // Behind the host's proxy: real client IP for rate limiting. Set per host (see TRUST_PROXY).
+  app.set('trust proxy', env.TRUST_PROXY);
 
   app.use(requestId);
   app.use(httpLogger(logger, { ignorePaths: ['/api/health'] }));

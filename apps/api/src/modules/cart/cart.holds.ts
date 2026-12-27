@@ -19,6 +19,18 @@ export async function reserve(
   return updated > 0;
 }
 
+/** Whether this many units are free (not held by any cart), without taking them. */
+export async function isFree(
+  tx: Prisma.TransactionClient,
+  variantId: string,
+  units: number,
+): Promise<boolean> {
+  const [row] = await tx.$queryRaw<{ free: boolean }[]>`
+    SELECT quantity - reserved_quantity >= ${units} AS free FROM inventory
+    WHERE variant_id = ${variantId}::uuid AND warehouse = 'main'`;
+  return row?.free ?? false;
+}
+
 export async function release(
   tx: Prisma.TransactionClient,
   variantId: string,

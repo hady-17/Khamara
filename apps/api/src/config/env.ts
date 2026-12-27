@@ -20,6 +20,27 @@ const envSchema = z.object({
     .default('http://localhost:3000')
     .transform((v) => v.replace(/\/+$/, '')),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  /**
+   * Which proxies' X-Forwarded-For to believe, so rate limits count real clients: the number
+   * of proxies in front of the API (0 when nothing is), or a comma-separated list of their
+   * addresses (IPs, CIDR ranges, loopback, linklocal, uniquelocal). Never "true": that
+   * would let anyone pick their own IP.
+   */
+  TRUST_PROXY: z
+    .string()
+    .trim()
+    .default('1')
+    .refine(
+      (v) =>
+        /^\d{1,2}$/.test(v) ||
+        v
+          .split(',')
+          .every((p) =>
+            /^(loopback|linklocal|uniquelocal|[\da-f.:]+(\/\d{1,3})?)$/i.test(p.trim()),
+          ),
+      'Use the number of proxies, or a comma-separated list of their addresses',
+    )
+    .transform((v) => (/^\d+$/.test(v) ? Number(v) : v)),
 
   DATABASE_URL: z.url(),
   SUPABASE_URL: z.url(),
