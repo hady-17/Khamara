@@ -705,7 +705,7 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/api/cart` | Get current cart |
-| `POST` | `/api/cart/items` | Add item to cart (triggers stock hold) |
+| `POST` | `/api/cart/items` | Add item to cart (holds stock for signed-in customers; guest carts hold none) |
 | `PATCH` | `/api/cart/items/:id` | Update quantity |
 | `DELETE` | `/api/cart/items/:id` | Remove item (releases hold) |
 | `POST` | `/api/cart/merge` | Merge guest cart into user cart |

@@ -9,7 +9,7 @@ import {
   toProductSummary,
   toVariant,
 } from '../product/product.mapper';
-import { endExpiredHoldsOn, refreshCart, release, reserve } from './cart.holds';
+import { endExpiredHoldsOn, isFree, refreshCart, release, reserve } from './cart.holds';
 
 type Tx = Prisma.TransactionClient;
 
@@ -26,7 +26,10 @@ export async function getCart(owner: CartOwner): Promise<Cart> {
   return loadCart(prisma, cart.id);
 }
 
-/** Adds units to the cart and holds the item's whole quantity. Creates the cart if needed. */
+/**
+ * Adds units to the cart. A customer's item holds its whole quantity; a guest's holds none
+ * (see isGuest), but only what is free can be added. Creates the cart if needed.
+ */
 export async function addItem(
   owner: CartOwner,
   variantId: string,
@@ -57,8 +60,9 @@ export async function addItem(
         );
       }
 
-      await hold(tx, variantId, next - heldUnits(item));
-      const data = { quantity: next, holdExpiresAt: await newHoldExpiry(tx) };
+      if (isGuest(owner)) await keepUnheld(tx, variantId, item, next);
+      else await hold(tx, variantId, next - heldUnits(item));
+      const data = { quantity: next, holdExpiresAt: await holdExpiryFor(tx, owner) };
       if (item) await tx.cartItem.update({ where: { id: item.id }, data });
       else await tx.cartItem.create({ data: { ...data, cartId, variantId } });
       return loadCart(tx, cartId);
@@ -66,7 +70,7 @@ export async function addItem(
   );
 }
 
-/** Sets an item's quantity and holds it, also if its earlier hold had ended. */
+/** Sets an item's quantity and, for a customer, holds it, also if its earlier hold had ended. */
 export async function updateItem(
   owner: CartOwner,
   itemId: string,
@@ -79,11 +83,15 @@ export async function updateItem(
       const item = await tx.cartItem.findFirst({ where: { id: itemId, cartId: cart.id } });
       if (!item) throw itemNotFound();
       const held = heldUnits(item);
-      if (quantity > held) await hold(tx, variantId, quantity - held);
-      if (quantity < held) await release(tx, variantId, held - quantity);
+      if (isGuest(owner)) {
+        await keepUnheld(tx, variantId, item, quantity);
+      } else {
+        if (quantity > held) await hold(tx, variantId, quantity - held);
+        if (quantity < held) await release(tx, variantId, held - quantity);
+      }
       await tx.cartItem.update({
         where: { id: itemId },
-        data: { quantity, holdExpiresAt: await newHoldExpiry(tx) },
+        data: { quantity, holdExpiresAt: await holdExpiryFor(tx, owner) },
       });
       return loadCart(tx, cart.id);
     }),
@@ -217,6 +225,32 @@ class OutOfStock extends Error {}
 async function hold(tx: Tx, variantId: string, units: number): Promise<void> {
   if (!(await reserve(tx, variantId, units))) throw new OutOfStock();
 }
+
+/**
+ * Guest carts hold no stock: anyone can make one, so holding would let throwaway carts
+ * make the shop look sold out. Their stock is taken at checkout, if it's still there.
+ */
+const isGuest = (owner: CartOwner) => !('userId' in owner);
+
+/**
+ * A guest item at its new quantity: gives back any hold it still has from before guests
+ * stopped holding, and refuses more units than are free. Lowering is always allowed.
+ */
+async function keepUnheld(
+  tx: Tx,
+  variantId: string,
+  item: { quantity: number; holdExpiresAt: Date | null } | null,
+  quantity: number,
+): Promise<void> {
+  const held = heldUnits(item);
+  if (held) await release(tx, variantId, held);
+  if (quantity > (item?.quantity ?? 0) && !(await isFree(tx, variantId, quantity))) {
+    throw new OutOfStock();
+  }
+}
+
+const holdExpiryFor = async (tx: Tx, owner: CartOwner) =>
+  isGuest(owner) ? null : newHoldExpiry(tx);
 
 /**
  * If there isn't enough stock, some may only be held by carts whose time is up.
