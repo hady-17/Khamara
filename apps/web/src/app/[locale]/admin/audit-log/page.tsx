@@ -7,11 +7,12 @@ type Props = { params: Promise<{ locale: string }>; searchParams: Promise<Search
 
 export default async function Page({ params, searchParams }: Props) {
   setRequestLocale(resolveLocale((await params).locale));
-  const { entity, from, to, page } = await searchParams;
+  const { entity, admin, from, to, page } = await searchParams;
   return (
     <AuditLog
       params={{
         entity: firstValue(entity),
+        admin: firstValue(admin),
         from: firstValue(from),
         to: firstValue(to),
         page: firstValue(page),

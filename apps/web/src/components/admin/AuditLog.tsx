@@ -1,16 +1,17 @@
 'use client';
 
 import { useCallback } from 'react';
-import { auditLogQuerySchema, type AuditEntry } from '@abaya/shared';
+import { auditLogQuerySchema, idSchema, type AuditEntry, type StaffMember } from '@abaya/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import { EmptyState } from '@/components/account/EmptyState';
 import { LoadState } from '@/components/account/LoadState';
 import { Pagination } from '@/components/product/Pagination';
 import { Button, buttonClass } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Field';
+import { useCan } from '@/hooks/useAuth';
 import { useLoad } from '@/hooks/useLoad';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
-import { listAuditLog } from '@/lib/admin';
+import { listAuditLog, listStaff } from '@/lib/admin';
 import { formatDateTime } from '@/lib/formatters';
 import { AdminPage } from './AdminPage';
 import { AdminTable, cellClass } from './AdminTable';
@@ -32,13 +33,18 @@ const ENTITIES = [
 
 const PATH = '/admin/audit-log';
 
+/** Stands in for the staff list when the signed-in admin may not read it. */
+const noStaff = (): Promise<StaffMember[]> => Promise.resolve([]);
+
 /** A message for a code the API sent, or the code itself if it's one we have no words for. */
 function label(t: ReturnType<typeof useTranslations<'Admin.audit'>>, key: string, code: string) {
   return t.has(key as never) ? t(key as never) : code;
 }
 
-export function AuditLog({ params }: { params: ListParams }) {
+export function AuditLog({ params: raw }: { params: ListParams }) {
   const t = useTranslations('Admin');
+  // Only a real id counts as an admin; anything else in the address is ignored, as for the dates.
+  const params = { ...raw, admin: idSchema.safeParse(raw.admin).data };
   return (
     <AdminPage title={t('nav.audit')} permission="audit:read">
       <p className="mb-6 max-w-2xl text-espresso/80">{t('audit.intro')}</p>
@@ -53,12 +59,14 @@ function Filters({ params }: { params: ListParams }) {
   const tForms = useTranslations('Forms');
   const router = useRouter();
   const pathname = usePathname();
-  const filtered = Boolean(params.entity || params.from || params.to);
+  // Loaded here, not in the form, which starts over each time a filter is applied.
+  const { data: staff } = useLoad(useCan()('users:read') ? listStaff : noStaff);
+  const filtered = Boolean(params.entity || params.admin || params.from || params.to);
 
   return (
     <form
       // Remounts when the address changes, so the fields show what's being listed.
-      key={`${params.entity}|${params.from}|${params.to}`}
+      key={`${params.entity}|${params.admin}|${params.from}|${params.to}`}
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -69,6 +77,7 @@ function Filters({ params }: { params: ListParams }) {
         router.push(
           listHref(pathname, params, {
             entity: text('entity'),
+            admin: text('admin'),
             from: text('from'),
             to: text('to'),
           }),
@@ -89,6 +98,7 @@ function Filters({ params }: { params: ListParams }) {
           </option>
         ))}
       </Select>
+      {staff && staff.length > 0 && <AdminSelect staff={staff} selected={params.admin} />}
       <Input name="from" type="date" label={t('from')} defaultValue={params.from} dir="ltr" />
       <Input name="to" type="date" label={t('to')} defaultValue={params.to} dir="ltr" />
       <div className="flex items-center gap-3">
@@ -103,6 +113,27 @@ function Filters({ params }: { params: ListParams }) {
   );
 }
 
+/**
+ * Who made the change. The list of admins needs `users:read`, so it's only shown to those who
+ * have it, and it's left out if it can't be loaded: the other filters still work.
+ */
+function AdminSelect({ staff, selected }: { staff: StaffMember[]; selected: string | undefined }) {
+  const t = useTranslations('Admin.audit');
+  // An address can name someone who is no longer on the list.
+  const former = selected && !staff.some((member) => member.id === selected);
+  return (
+    <Select name="admin" label={t('admin')} defaultValue={selected ?? ''} className="min-w-48">
+      <option value="">{t('allAdmins')}</option>
+      {staff.map((member) => (
+        <option key={member.id} value={member.id}>
+          {member.fullName}
+        </option>
+      ))}
+      {former && <option value={selected}>{t('formerAdmin')}</option>}
+    </Select>
+  );
+}
+
 /** A day picked in the form, as the start or the end of that day. */
 function boundary(day: string | undefined, end: boolean): string | undefined {
   if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
@@ -112,16 +143,17 @@ function boundary(day: string | undefined, end: boolean): string | undefined {
 
 function Results({ params }: { params: ListParams }) {
   const t = useTranslations('Admin.audit');
-  const { entity, from, to, page } = params;
+  const { entity, admin, from, to, page } = params;
   const load = useCallback(() => {
     const parsed = auditLogQuerySchema.safeParse({
       entity,
+      adminId: admin,
       from: boundary(from, false),
       to: boundary(to, true),
       page,
     });
     return listAuditLog(parsed.data ?? auditLogQuerySchema.parse({}));
-  }, [entity, from, to, page]);
+  }, [entity, admin, from, to, page]);
   const { data, failed, reload } = useLoad(load);
 
   if (!data || failed) return <LoadState failed={failed} onRetry={reload} />;

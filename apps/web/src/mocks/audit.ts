@@ -1,4 +1,5 @@
 import type { AuditEntry } from '@abaya/shared';
+import { ownerSummary } from './account';
 import { allOrders } from './orders';
 import { products } from './products';
 import { daysAgo } from './storage';
@@ -6,12 +7,14 @@ import { daysAgo } from './storage';
 // Made-up audit trail for the mock admin: the mock screens don't write entries as they
 // change things, so this is a fixed history with the same shapes the API records.
 
-const OWNER = { id: 'e0000000-0000-4000-8000-000000000001', fullName: 'Hady Khoury' };
-const STAFF = { id: 'e0000000-0000-4000-8000-000000000002', fullName: 'Lina Haddad' };
+type Admin = { id: string; fullName: string };
+
+/** Someone who made changes and is no longer on the staff list. */
+const STAFF: Admin = { id: 'e0000000-0000-4000-8000-000000000002', fullName: 'Lina Haddad' };
 
 type Seed = [
   hoursAgo: number,
-  admin: typeof OWNER | null,
+  admin: Admin | null,
   action: string,
   entity: string,
   entityId: string | null,
@@ -23,6 +26,9 @@ const id = (n: number) => `a0000000-0000-4000-8000-${String(n).padStart(12, '0')
 
 /** Orders and products are the mock shop's own, so the links in the log open something. */
 const seeds = (): Seed[] => {
+  // The owner is the mock staff list's first account, so filtering the log by them finds these.
+  const { id: ownerId, fullName } = ownerSummary();
+  const OWNER: Admin = { id: ownerId, fullName };
   const orders = allOrders();
   const o = (n: number) => orders[n]?.id ?? id(10000 + n);
   const p = (n: number) => products[n]?.id ?? id(2000 + n);

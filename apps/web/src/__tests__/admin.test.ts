@@ -241,6 +241,19 @@ describe('audit log', () => {
     expect(admin.listAuditLog({ to: new Date(0).toISOString() }).meta.total).toBe(0);
   });
 
+  it('filters by the admin who made the change', () => {
+    // The staff list is where the admin filter's choices come from, so its ids must match.
+    const [owner] = team.listStaff();
+    const everything = admin.listAuditLog({ pageSize: 100 });
+    const theirs = admin.listAuditLog({ adminId: owner!.id, pageSize: 100 });
+    expect(theirs.meta.total).toBeGreaterThan(0);
+    expect(theirs.data.every((e) => e.admin?.id === owner!.id)).toBe(true);
+    expect(theirs.meta.total).toBeLessThanOrEqual(everything.meta.total);
+    // Someone with no entries gets an empty list, not everything.
+    const nobody = admin.listAuditLog({ adminId: '00000000-0000-4000-8000-000000000000' });
+    expect(nobody.meta.total).toBe(0);
+  });
+
   it('links to orders and products that exist', () => {
     const order = admin.listAuditLog({ entity: 'order' }).data[0]!;
     expect(() => admin.getOrder(order.entityId!)).not.toThrow();
