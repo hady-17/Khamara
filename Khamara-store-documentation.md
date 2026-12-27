@@ -871,7 +871,7 @@ Changes to a product, variant or image return the whole updated product. A produ
 | Concern | Behaviour |
 |---------|-----------|
 | Who issues tokens | Supabase Auth. The API wraps register, login, refresh and logout, and never stores passwords |
-| Sending the token | `Authorization: Bearer <accessToken>`. When it expires, `POST /api/auth/refresh` with `{ refreshToken }` returns a new pair; each refresh token works once |
+| Sending the token | `Authorization: Bearer <accessToken>`. When it expires, `POST /api/auth/refresh` with `{ refreshToken }` returns a new pair. Supabase Auth decides whether an old refresh token is still accepted: in this project the same one was still accepted 16 seconds later, so the app always uses the newest one |
 | Checking the token | `authenticate` verifies signature, issuer, audience and expiry locally, using Supabase's public keys |
 | Store account | The `users` row is created on first sign-in, always as a customer with no role |
 | Permissions | Read from the database on every request, so disabling an account (`is_active`) or changing a role applies immediately |
@@ -1183,14 +1183,14 @@ Logs one line per request: method, URL, status code, response time, content leng
 
 **Goal:** Connect frontend to real API, replace mocks.
 
-- [ ] Switch `NEXT_PUBLIC_USE_MOCK=false`
-- [ ] Wire all API calls in frontend
+- [x] Switch `NEXT_PUBLIC_USE_MOCK=false`
+- [x] Wire all API calls in frontend
 - [ ] Supabase Auth integration (social login, OTP)
 - [x] Supabase Storage integration (product images)
 - [x] Guest-to-user cart merge flow
 - [x] Real-time stock validation on checkout
-- [ ] Admin PIN verification flow
-- [ ] End-to-end order flow testing
+- [x] Admin PIN verification flow
+- [x] End-to-end order flow testing (December 28, 2026, against the development Supabase project: see the changelog)
 
 ### Phase 5 — Testing & QA (Week 11-12)
 
@@ -1538,6 +1538,20 @@ router → controller → service → validator
 ---
 
 ## Changelog
+
+### End-to-end run against real Supabase — December 28, 2026
+
+| What was checked | Result |
+|------------------|--------|
+| Sign-in, a wrong password, a changed token, refreshing a session, signing out, a switched-off account, with real Supabase Auth and its signing keys | All as designed |
+| An admin creates a category and a product with a different stock per colour and size, uploads a photo (real Storage, stored as WebP and publicly readable), edits it with a PIN and reason (refused without them or with a wrong PIN), and deletes it (the photo file goes too) | All as designed |
+| Guest and customer carts hold stock; both check out with cash on delivery; the same cart can't be ordered twice; the last piece can't be sold twice | All as designed |
+| An admin changes an order's quantity (PIN), moves it through each status (a skipped step is refused, a shipped order can't be edited), delivers it; the customer earns points once, a guest earns none | All as designed |
+| A return is logged, approved and refunded (PIN): the piece goes back on the shelf and the order becomes RETURNED. A cancelled order puts its pieces back. Stock counts need the PIN | All as designed |
+| The audit log recorded all 22 changes, with the reason and never the PIN | As designed |
+| The run made only its own records (two temporary Supabase users, a category, a product, orders and a photo) and removed them. Row counts of every table, the Supabase user count, the stock and settings of the existing products and the next order number (10001) were identical before and after | Verified twice, the second time with a separate read of the project |
+| **Findings** | Supabase accepted a used refresh token again after 16 seconds, so a stolen refresh token would not be noticed: in the Supabase dashboard, check Authentication → Sessions (refresh token reuse detection and its interval). A deleted photo can stay visible at its old link for up to an hour, because Storage serves public files through a cache |
+| Not covered | Emails (sign-up confirmation, password reset: they would send real mail), phone codes, Google and Apple sign-in |
 
 ### Storefront cart on the server — December 28, 2026
 
