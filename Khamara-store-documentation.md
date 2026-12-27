@@ -1202,12 +1202,12 @@ Logs one line per request: method, URL, status code, response time, content leng
 **Goal:** Comprehensive testing, edge cases covered.
 
 - [ ] Unit tests (Vitest): services, validators, state machine
-- [ ] Integration tests: API endpoint flows
-- [ ] E2E tests (Playwright): checkout flow, admin operations, edge cases
-- [ ] RTL/i18n verification
-- [ ] Performance testing (Lighthouse, Core Web Vitals)
-- [ ] Security audit (auth, PIN, rate limiting, SQL injection)
-- [ ] Cross-browser testing
+- [x] Integration tests: API endpoint flows (`apps/api/integration`, 39 tests against a real Postgres)
+- [x] E2E tests (Playwright): checkout flow, admin operations, edge cases (`apps/web/e2e`)
+- [x] RTL/i18n verification (Arabic pages are RTL and fit the screen; both languages have the same messages and placeholders; Arabic checkout works)
+- [x] Performance testing (Lighthouse, Core Web Vitals): measured, see the changelog; mobile tuning is open
+- [x] Security audit (auth, PIN, rate limiting, SQL injection): first pass done, see the changelog
+- [ ] Cross-browser testing (Chrome desktop and phone size done; Edge, Firefox and WebKit are set up in the config but need their browsers downloaded)
 
 ### Phase 6 — Deployment & Launch (Week 13-14)
 
@@ -1392,11 +1392,15 @@ npm run build:api
 
 ## 16. Testing Strategy
 
-| Layer | Tool | Scope |
-|-------|------|-------|
-| Unit | Vitest | Service functions, validators, state machine, utilities |
-| Integration | Vitest | API endpoint request/response cycles |
-| E2E | Playwright | Full user flows in browser |
+| Layer | Tool | Scope | Run with |
+|-------|------|-------|----------|
+| Unit and route tests | Vitest | Validators, mappers, stores, and every API route with its services mocked (who may call it, what it accepts and passes on) | `npm test` |
+| Integration | Vitest + a real Postgres | The rules that must never break: stock is never sold twice (also when requests race), one order per cart, exactly-once restock and refund, PIN and reason on changes, the last owner and the last delivery zone, one default address | `TEST_DATABASE_URL=… npm run test:integration` |
+| Browser (E2E) | Playwright | Buying as a guest, the cart, form checks, Arabic and right-to-left, admin screens (the colour and size grid, PIN and reason dialogs), accessibility (axe), security headers | `npm run test:e2e` |
+
+**Integration tests** live in `apps/api/integration/`. They empty the database's tables, so they need a throwaway database, and refuse to run unless its name contains `test` (and never against Supabase). Without `TEST_DATABASE_URL` they skip. Start Postgres however you like (Docker, a local install, `embedded-postgres`), run `npx prisma migrate deploy` in `packages/db` with `DATABASE_URL` and `DIRECT_URL` set to it, then run the command above.
+
+**Browser tests** live in `apps/web/e2e/`. They build the shop with its demo data into `.next-e2e` (so a running dev server isn't disturbed) and serve it on port 3200; no API, database or Supabase is needed. They run on the installed Chrome, desktop and phone size. `E2E_BROWSERS=all` adds Edge, Firefox and WebKit (run `npx playwright install firefox webkit` first; meant for CI). All the words come from the app's own message files. Every test fails if the page logs a console error.
 
 ### Priority Test Areas
 
@@ -1554,6 +1558,21 @@ router → controller → service → validator
 | Admin page `/admin/bundles` (add, change, switch off, delete; a product can be chosen once) and a "Bundles" link in the footer and mobile menu, shown only when there are bundles | The header's links were left alone: its width was being adjusted |
 | Bundles need no PIN, unlike products and stock | They don't affect what a customer is charged yet. Add the PIN and reason when the cart applies the discount |
 | 72 new tests: pricing and input rules (shared), the discount and replace-all rules against a fake database, routes and permissions, mocks | The service's rules run in one transaction, so they are tested against a stand-in rather than a real database. The public list query was run once against the real schema (no bundles exist there yet); the admin writes were not |
+
+### Phase 5: testing and QA, first pass — December 28, 2026
+
+| What | Result |
+|------|--------|
+| Browser tests (Playwright, 69 tests × desktop and phone size): guest purchase, validation, stock limits, cart, Arabic/RTL, admin product grid, PIN and reason dialogs, stock PIN | Pass |
+| Accessibility scan (axe, WCAG 2.1 A and AA) of the shop, cart, checkout, sign-in, password reset and all main admin screens, in English and Arabic | Pass, after the fixes below |
+| Integration tests against a real Postgres (39): stock races, one order per cart, restock and refund exactly once, PIN and reason, last owner, last zone, addresses, cart merge | Pass; a deliberate break of the last-zone rule was caught by exactly the tests that should |
+| Security header tests (CSP, nosniff, no framing, no powered-by), private pages `noindex`, no keys or server errors in pages or scripts | Pass |
+| A test that every admin route requires a permission (`requirePermission` is tagged so it can be read), that changes need a write permission, that production errors hide internals, and that extra request fields never reach the services | Pass |
+| Dependency audit | 3 "high" findings, all `mysql2` through Prisma's tooling: they affect MySQL in a certain mode; this project uses Postgres. No fix exists |
+| Secrets in the git history (the repository is public) | None |
+| Lighthouse, production build: accessibility 100, SEO 100, best practices 96, desktop performance 99 | Mobile performance is 73 (home) and 81 (product): the largest content takes about 5 s on a simulated mid-range phone. The main thread is busy for about 2.8 s (the 3D fabric backdrop is the likely cause), a 223 KB script chunk is more than half unused, and the hero photo takes about 3.5 s to download. Open |
+| **Fixed because of these tests** | The empty cart and "no access" titles were not headings, and the empty checkout page had no heading at all (`EmptyState` and `EmptyCart` now use real headings). Between 1024 and 1279 px wide there was no way to search (the menu button had gone and the search box only appeared at 1280 px). The Arabic cart button's spoken name had no digit while the badge shows one (WCAG "label in name") |
+| **Open** | A stolen refresh token would go unnoticed (see the real-Supabase entry). Edge, Firefox and WebKit are set up but not run here (slow download). The PIN lockout counts wrong tries in memory per process, so with several API servers it is per server. Admin pages carry two `robots` tags (both `noindex`) |
 
 ### End-to-end run against real Supabase — December 28, 2026
 

@@ -21,7 +21,7 @@ export function EmptyCart({ onNavigate, dark = false }: Props) {
         />
       </div>
       <div className="mx-auto max-w-sm px-6">
-        <p className="mt-8 font-display text-3xl leading-snug">{t('emptyTitle')}</p>
+        <h2 className="mt-8 font-display text-3xl leading-snug">{t('emptyTitle')}</h2>
         <p className="mt-2 mb-7">{t('emptyText')}</p>
         <Link
           href="/products"

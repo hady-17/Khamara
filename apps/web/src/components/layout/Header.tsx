@@ -39,7 +39,7 @@ export function Header({ categories }: { categories: CategoryNode[] }) {
           <Logo className="h-12 lg:h-14" />
         </Link>
         <div className="flex items-center justify-end gap-5">
-          <SearchForm className="hidden w-40 xl:flex" />
+          <SearchForm className="hidden w-32 lg:flex xl:w-40" />
           <LocaleSwitcher className={`hidden lg:block ${linkClass}`} />
           <div className="flex">
             <AccountLink />

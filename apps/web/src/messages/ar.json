@@ -12,7 +12,7 @@
     "menu": "القائمة",
     "close": "إغلاق",
     "cart": "السلة",
-    "cartCount": "السلة، {count, plural, =0 {فارغة} one {قطعة واحدة} two {قطعتان} few {{n} قطع} other {{n} قطعة}}",
+    "cartCount": "السلة، {count, plural, =0 {فارغة} one {{n} قطعة} two {{n} قطعة} few {{n} قطع} other {{n} قطعة}}",
     "account": "حسابي"
   },
   "LocaleSwitcher": {

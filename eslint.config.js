@@ -13,6 +13,9 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/dist/**',
       '**/.next/**',
+      '**/.next-e2e/**',
+      '**/playwright-report/**',
+      '**/test-results/**',
       '**/coverage/**',
       '**/next-env.d.ts',
       'packages/db/prisma/migrations/**',
@@ -32,7 +35,9 @@ export default tseslint.config(
     extends: [tseslint.configs.recommendedTypeChecked],
     languageOptions: {
       parserOptions: {
-        projectService: { allowDefaultProject: ['vitest.config.ts'] },
+        projectService: {
+          allowDefaultProject: ['vitest.config.ts', 'vitest.integration.config.ts'],
+        },
         tsconfigRootDir: import.meta.dirname,
       },
     },

@@ -27,6 +27,7 @@ import { OrderConfirmation } from './OrderConfirmation';
 import { OrderSummary } from './OrderSummary';
 
 export function CheckoutForm({ zones }: { zones: ShippingZone[] }) {
+  const t = useTranslations('Checkout');
   const user = useUser();
   const isEmpty = useCartStore((s) => s.lines.length === 0);
   const ready = useCartStore((s) => s.ready);
@@ -34,7 +35,15 @@ export function CheckoutForm({ zones }: { zones: ShippingZone[] }) {
 
   if (order) return <OrderConfirmation order={order} inAccount={!!user} />;
   if (user === undefined || !ready) return null; // the saved cart and session aren't known yet
-  if (isEmpty) return <EmptyCart />;
+  if (isEmpty) {
+    return (
+      <>
+        {/* The page needs a heading even when there is nothing to check out. */}
+        <h1 className="sr-only">{t('title')}</h1>
+        <EmptyCart />
+      </>
+    );
+  }
   return user ? (
     <MemberCheckout key={user.id} user={user} zones={zones} onPlaced={setOrder} />
   ) : (

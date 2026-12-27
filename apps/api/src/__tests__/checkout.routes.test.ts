@@ -98,6 +98,26 @@ describe('POST /checkout', () => {
     expect((await send('POST', '/checkout', { body })).status).toBe(401);
   });
 
+  it('never takes prices, totals or status from the request', async () => {
+    await send('POST', '/checkout', {
+      token: 't',
+      body: {
+        ...body,
+        total: 1,
+        subtotal: 1,
+        shippingFee: 0,
+        status: 'DELIVERED',
+        userId: 'x',
+        discountTotal: 999,
+      },
+    });
+    const [calledUser, calledInput] = vi.mocked(checkoutService.checkoutCustomer).mock.calls[0]!;
+    expect(calledUser.id).toBe(ID);
+    for (const field of ['total', 'subtotal', 'shippingFee', 'status', 'userId', 'discountTotal']) {
+      expect(calledInput).not.toHaveProperty(field);
+    }
+  });
+
   it('creates an order for a customer', async () => {
     const res = await send('POST', '/checkout', { token: 't', body });
     expect(res.status).toBe(201);

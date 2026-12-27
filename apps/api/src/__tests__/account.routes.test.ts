@@ -86,6 +86,22 @@ describe('PATCH /account/profile', () => {
     });
   });
 
+  it('ignores fields a customer must not set: role, active, email, permissions', async () => {
+    const res = await send('PATCH', '/account/profile', {
+      token: 't',
+      body: {
+        fullName: 'Rana K',
+        roleGroupId: '7d0f3c52-6a0b-4b58-9a3e-000000000009',
+        isActive: false,
+        email: 'someone-else@example.com',
+        permissions: ['orders:write'],
+        pinHash: 'x',
+      },
+    });
+    expect(res.status).toBe(200);
+    expect(updateProfile).toHaveBeenCalledWith(ID, { fullName: 'Rana K' });
+  });
+
   it('only changes what was sent', async () => {
     await send('PATCH', '/account/profile', { token: 't', body: { fullName: 'Rana K' } });
     expect(updateProfile).toHaveBeenCalledWith(ID, { fullName: 'Rana K' });
@@ -124,6 +140,17 @@ describe('/account/addresses', () => {
     const res = await send('POST', '/account/addresses', { token: 't', body: input });
     expect(res.status).toBe(201);
     expect(vi.mocked(addresses.createAddress).mock.calls[0]?.[0]).toBe(ID);
+  });
+
+  it('never takes the owner of an address from the request', async () => {
+    await send('POST', '/account/addresses', {
+      token: 't',
+      body: { ...input, userId: '7d0f3c52-6a0b-4b58-9a3e-000000000009', id: ADDRESS_ID },
+    });
+    const [owner, created] = vi.mocked(addresses.createAddress).mock.calls[0]!;
+    expect(owner).toBe(ID);
+    expect(created).not.toHaveProperty('userId');
+    expect(created).not.toHaveProperty('id');
   });
 
   it.each([

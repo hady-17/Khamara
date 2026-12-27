@@ -6,7 +6,7 @@ import { Link } from '@/i18n/navigation';
 export function NoAccess() {
   const t = useTranslations('Admin');
   return (
-    <EmptyState title={t('noAccessTitle')} text={t('noAccessText')}>
+    <EmptyState as="h1" title={t('noAccessTitle')} text={t('noAccessText')}>
       <Link href="/" className={buttonClass()}>
         {t('viewStore')}
       </Link>
