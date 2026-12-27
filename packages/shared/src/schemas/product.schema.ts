@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { DEFAULT_LOCALE, PRODUCT_IMAGES } from '../constants/config';
-import { DISCOUNT_TYPES, PRODUCT_SORTS } from '../types/enums';
+import { PRODUCT_SORTS } from '../types/enums';
 import {
   idSchema,
   localeSchema,
@@ -203,35 +203,3 @@ export const updateProductRequestSchema = updateProductSchema.and(changeGuardSch
 export const updateVariantRequestSchema = updateVariantSchema.and(changeGuardSchema);
 /** PATCH /api/admin/products/:id/images/:imageId */
 export const updateProductImageRequestSchema = updateProductImageSchema.and(changeGuardSchema);
-
-// ---------- Bundle ----------
-
-export const bundleItemSchema = z.object({
-  productId: idSchema,
-  quantity: z.int().min(1),
-});
-
-export const bundleSchema = z.object({
-  id: idSchema,
-  slug: slugSchema,
-  nameEn: z.string(),
-  nameAr: z.string(),
-  discountType: z.enum(DISCOUNT_TYPES),
-  /** PERCENTAGE: 1-100. FIXED: amount off in minor units. */
-  discountValue: z.int().positive(),
-  items: z.array(bundleItemSchema.extend({ product: productSummarySchema })),
-});
-
-export const createBundleSchema = z
-  .object({
-    slug: slugSchema,
-    nameEn: textSchema(200),
-    nameAr: textSchema(200),
-    discountType: z.enum(DISCOUNT_TYPES),
-    discountValue: z.int().positive(),
-    items: z.array(bundleItemSchema).min(2, 'A bundle needs at least two products'),
-  })
-  .refine((b) => b.discountType !== 'PERCENTAGE' || b.discountValue <= 100, {
-    message: 'Percentage discount cannot exceed 100',
-    path: ['discountValue'],
-  });

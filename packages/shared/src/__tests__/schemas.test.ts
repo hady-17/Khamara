@@ -11,6 +11,7 @@ import {
 } from '../index';
 
 const uuid = '3f2b8c1e-7d4a-4b6e-9c2d-1a5e8f7b6c3d';
+const otherUuid = '9a1d4c7e-2b3f-4e5a-8c6d-0f1e2d3c4b5a';
 
 describe('lebanesePhoneSchema', () => {
   it.each([
@@ -111,7 +112,7 @@ describe('admin inputs', () => {
       nameAr: 'طقم العيد',
       items: [
         { productId: uuid, quantity: 1 },
-        { productId: uuid, quantity: 1 },
+        { productId: otherUuid, quantity: 1 },
       ],
     };
     expect(

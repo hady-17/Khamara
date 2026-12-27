@@ -5,6 +5,7 @@ import { HttpError } from './http-error';
 const UNIQUE_FIELDS: Record<string, string[]> = {
   products_slug_key: ['slug'],
   categories_slug_key: ['slug'],
+  bundles_slug_key: ['slug'],
   variants_sku_key: ['sku'],
   variants_product_id_size_color_key: ['size', 'color'],
 };
