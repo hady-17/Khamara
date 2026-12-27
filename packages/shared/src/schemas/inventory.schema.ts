@@ -3,6 +3,7 @@ import { MAX_STOCK } from '../constants/config';
 import {
   idSchema,
   paginationQuerySchema,
+  pinSchema,
   queryTextSchema,
   stockSchema,
   textSchema,
@@ -55,5 +56,8 @@ export const updateInventorySchema = z
   .refine((b) => (b.adjustment === undefined) !== (b.quantity === undefined), {
     message: 'Send either adjustment or quantity',
   });
+
+/** The same, with the admin's PIN: changing a stock count needs it. */
+export const updateInventoryRequestSchema = updateInventorySchema.and(z.object({ pin: pinSchema }));
 
 export const variantIdParamsSchema = z.object({ variantId: idSchema });

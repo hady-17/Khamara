@@ -5,6 +5,7 @@ import type {
   bundleSchema,
   categoryProductsQuerySchema,
   categorySchema,
+  changeGuardSchema,
   createBundleSchema,
   createCategorySchema,
   createProductSchema,
@@ -43,4 +44,6 @@ export type CreateVariantInput = z.input<typeof createVariantSchema>;
 export type UpdateVariantInput = z.input<typeof updateVariantSchema>;
 export type ProductImageInput = z.input<typeof productImageInputSchema>;
 export type UpdateProductImageInput = z.input<typeof updateProductImageSchema>;
+/** The PIN and the reason that go with a change to something that exists. */
+export type ChangeGuard = z.input<typeof changeGuardSchema>;
 export type CreateBundleInput = z.input<typeof createBundleSchema>;

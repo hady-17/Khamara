@@ -2,6 +2,7 @@ import {
   canTransitionReturn,
   cancelOrderSchema,
   canTransition,
+  changeGuardSchema,
   createCategorySchema,
   createProductSchema,
   auditLogQuerySchema,
@@ -30,6 +31,7 @@ import {
   type AdjustPointsInput,
   type CancelOrderInput,
   type Category,
+  type ChangeGuard,
   type CategoryNode,
   type CreateCategoryInput,
   type CreateProductInput,
@@ -303,31 +305,49 @@ export function createProduct(input: CreateProductInput): ProductDetail {
   });
 }
 
-export const updateProduct = (id: string, input: UpdateProductInput) =>
-  changeProduct(id, (product) => Object.assign(product, updateProductSchema.parse(input)));
+/** Like the API: the shape of the PIN and reason is checked first, then the PIN itself. */
+function checkGuard(guard: ChangeGuard): void {
+  verifyMockPin(changeGuardSchema.parse(guard).pin);
+}
 
-export const deleteProduct = (id: string): void =>
+export const updateProduct = (id: string, input: UpdateProductInput, guard: ChangeGuard) => {
+  checkGuard(guard);
+  return changeProduct(id, (product) => Object.assign(product, updateProductSchema.parse(input)));
+};
+
+export const deleteProduct = (id: string, guard: ChangeGuard): void => {
+  checkGuard(guard);
   changeCatalog((catalog) => {
     findProduct(catalog, id);
     catalog.products = catalog.products.filter((p) => p.id !== id);
   });
+};
 
 export const addVariant = (id: string, input: CreateVariantInput) =>
   changeProduct(id, (product) => product.variants.push(newVariant(input)));
 
-export const updateVariant = (id: string, variantId: string, input: UpdateVariantInput) =>
-  changeProduct(id, (product) => {
+export const updateVariant = (
+  id: string,
+  variantId: string,
+  input: UpdateVariantInput,
+  guard: ChangeGuard,
+) => {
+  checkGuard(guard);
+  return changeProduct(id, (product) => {
     const variant = product.variants.find((v) => v.id === variantId);
     if (!variant) throw notFound();
     Object.assign(variant, updateVariantSchema.parse(input));
   });
+};
 
-export const deleteVariant = (id: string, variantId: string) =>
-  changeProduct(id, (product) => {
+export const deleteVariant = (id: string, variantId: string, guard: ChangeGuard) => {
+  checkGuard(guard);
+  return changeProduct(id, (product) => {
     if (product.variants.length === 1) throw conflict('A product needs at least one variant');
     product.variants = product.variants.filter((v) => v.id !== variantId);
     for (const image of product.images) if (image.variantId === variantId) image.variantId = null;
   });
+};
 
 /** Shrinks the photo, since browser storage only holds a few megabytes. */
 async function toDataUrl(file: File): Promise<string> {
@@ -350,17 +370,26 @@ export async function uploadImage(id: string, file: File): Promise<ProductDetail
   });
 }
 
-export const updateImage = (id: string, imageId: string, input: UpdateProductImageInput) =>
-  changeProduct(id, ({ images }) => {
+export const updateImage = (
+  id: string,
+  imageId: string,
+  input: UpdateProductImageInput,
+  guard: ChangeGuard,
+) => {
+  checkGuard(guard);
+  return changeProduct(id, ({ images }) => {
     const image = images.find((i) => i.id === imageId);
     if (!image) throw notFound();
     Object.assign(image, updateProductImageSchema.parse(input));
   });
+};
 
-export const deleteImage = (id: string, imageId: string) =>
-  changeProduct(id, (product) => {
+export const deleteImage = (id: string, imageId: string, guard: ChangeGuard) => {
+  checkGuard(guard);
+  return changeProduct(id, (product) => {
     product.images = product.images.filter((i) => i.id !== imageId);
   });
+};
 
 // ---------- Categories ----------
 
@@ -440,8 +469,13 @@ function getItem(variantId: string): InventoryItem {
   return item;
 }
 
-export function updateInventory(variantId: string, input: UpdateInventoryInput): InventoryItem {
+export function updateInventory(
+  variantId: string,
+  input: UpdateInventoryInput,
+  pin: string,
+): InventoryItem {
   const { quantity, adjustment = 0 } = updateInventorySchema.parse(input);
+  verifyMockPin(pin);
   const item = getItem(variantId);
   const next = quantity ?? item.quantity + adjustment;
   if (next < item.reservedQuantity) throw conflict('Not enough in stock');

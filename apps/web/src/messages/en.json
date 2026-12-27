@@ -310,6 +310,9 @@
       "working": "Checking…",
       "invalid": "PIN must be 4–6 digits.",
       "wrong": "Wrong PIN. Try again.",
+      "reasonLabel": "Why are you doing this?",
+      "reasonHint": "Kept in the audit log, with your name.",
+      "reasonInvalid": "Write a reason of at least 3 characters.",
       "mockHint": "Demo PIN: 1234"
     },
     "viewStore": "View store",
@@ -523,6 +526,15 @@
       "lastVariant": "A product needs at least one size and colour.",
       "delete": "Delete product",
       "deleteText": "Past orders keep their own copy. To take it off sale for now, hide it instead.",
+      "guard": {
+        "text": "This product is already in the system, so changes need your PIN and a reason. The reason is kept in the audit log.",
+        "saveTitle": "Save changes to this product",
+        "deleteTitle": "Delete this product",
+        "variantTitle": "Change this size or colour",
+        "variantRemoveTitle": "Remove this size or colour",
+        "photoTitle": "Change this photo",
+        "photoRemoveTitle": "Remove this photo"
+      },
       "deleteFailed": "This product couldn’t be deleted. If it’s in a bundle, remove it from the bundle first."
     },
     "categories": {
@@ -771,6 +783,8 @@
       "amount": "How many?",
       "reason": "Reason (optional)",
       "held_error": "That’s fewer than the pieces held in customers’ carts, or more than you have.",
+      "pinTitle": "Change the stock",
+      "pinText": "Changing a stock count needs your PIN.",
       "hidden": "Hidden",
       "emptyTitle": "Nothing matches",
       "emptyText": "Every other size has more stock, or the search found nothing."

@@ -4,6 +4,7 @@ import {
   paginationMeta,
   type AdminProductListQuery,
   type AdminProductSummary,
+  type ChangeGuard,
   type Paginated,
   type ProductDetail,
   type createProductSchema,
@@ -15,6 +16,7 @@ import {
 } from '@abaya/shared';
 import type { z } from 'zod';
 import { pickChanged, recordAudit, type Actor } from '../../lib/audit';
+import { verifyPin } from '../../lib/pin';
 import { HttpError } from '../../lib/http-error';
 import { deleteStoredImages, processImage, storeImage } from '../../lib/product-images';
 import { getCategoryIdsWithin } from '../category/category.service';
@@ -28,6 +30,9 @@ import {
 import { findAllMatchingIds } from './product.search';
 
 type Tx = Prisma.TransactionClient;
+
+/** The PIN and the reason that go with a change to something that exists. */
+type Guard = ChangeGuard;
 
 export async function listProducts({
   q,
@@ -80,11 +85,13 @@ export function createProduct(
   });
 }
 
-export function updateProduct(
+export async function updateProduct(
   id: string,
   changes: z.infer<typeof updateProductSchema>,
+  guard: Guard,
   actor: Actor,
 ): Promise<ProductDetail> {
+  await verifyPin(actor.adminId, guard.pin);
   return changeProduct(id, async (tx) => {
     const before = await tx.product.findUniqueOrThrow({ where: { id } });
     if (changes.categoryId) await requireCategory(tx, changes.categoryId);
@@ -94,13 +101,14 @@ export function updateProduct(
       entity: 'product',
       entityId: id,
       before: pickChanged(before, changes),
-      after: changes,
+      after: { ...changes, reason: guard.reason },
     });
   });
 }
 
 /** Past orders keep their own copy of what was bought, so they aren't affected. */
-export async function deleteProduct(id: string, actor: Actor): Promise<void> {
+export async function deleteProduct(id: string, guard: Guard, actor: Actor): Promise<void> {
+  await verifyPin(actor.adminId, guard.pin);
   const { images } = await prisma.$transaction(async (tx) => {
     const before = await loadDetail(tx, id);
     if (await tx.bundleItem.count({ where: { productId: id } })) {
@@ -112,6 +120,7 @@ export async function deleteProduct(id: string, actor: Actor): Promise<void> {
       entity: 'product',
       entityId: id,
       before,
+      after: { reason: guard.reason },
     });
     return before;
   });
@@ -138,12 +147,14 @@ export function addVariant(
   });
 }
 
-export function updateVariant(
+export async function updateVariant(
   productId: string,
   variantId: string,
   changes: z.infer<typeof updateVariantSchema>,
+  guard: Guard,
   actor: Actor,
 ): Promise<ProductDetail> {
+  await verifyPin(actor.adminId, guard.pin);
   return changeProduct(productId, async (tx) => {
     const before = await requireVariant(tx, productId, variantId);
     await tx.variant.update({ where: { id: variantId }, data: changes });
@@ -152,16 +163,18 @@ export function updateVariant(
       entity: 'variant',
       entityId: variantId,
       before: pickChanged(before, changes),
-      after: changes,
+      after: { ...changes, reason: guard.reason },
     });
   });
 }
 
-export function deleteVariant(
+export async function deleteVariant(
   productId: string,
   variantId: string,
+  guard: Guard,
   actor: Actor,
 ): Promise<ProductDetail> {
+  await verifyPin(actor.adminId, guard.pin);
   return changeProduct(productId, async (tx) => {
     const { sku, size, color, priceOverride } = await requireVariant(tx, productId, variantId);
     if ((await tx.variant.count({ where: { productId } })) === 1) {
@@ -173,6 +186,7 @@ export function deleteVariant(
       entity: 'variant',
       entityId: variantId,
       before: { productId, sku, size, color, priceOverride },
+      after: { reason: guard.reason },
     });
   });
 }
@@ -223,12 +237,14 @@ export async function uploadImage(
   }
 }
 
-export function updateImage(
+export async function updateImage(
   productId: string,
   imageId: string,
   changes: z.infer<typeof updateProductImageSchema>,
+  guard: Guard,
   actor: Actor,
 ): Promise<ProductDetail> {
+  await verifyPin(actor.adminId, guard.pin);
   return changeProduct(productId, async (tx) => {
     const before = await requireImage(tx, productId, imageId);
     if (changes.variantId) await requireVariant(tx, productId, changes.variantId);
@@ -238,7 +254,7 @@ export function updateImage(
       entity: 'product_image',
       entityId: imageId,
       before: pickChanged(before, changes),
-      after: changes,
+      after: { ...changes, reason: guard.reason },
     });
   });
 }
@@ -247,8 +263,10 @@ export function updateImage(
 export async function deleteImage(
   productId: string,
   imageId: string,
+  guard: Guard,
   actor: Actor,
 ): Promise<ProductDetail> {
+  await verifyPin(actor.adminId, guard.pin);
   let url = '';
   const product = await changeProduct(productId, async (tx) => {
     const before = await requireImage(tx, productId, imageId);
@@ -259,6 +277,7 @@ export async function deleteImage(
       entity: 'product_image',
       entityId: imageId,
       before: { productId, ...toImage(before) },
+      after: { reason: guard.reason },
     });
   });
   await deleteUnusedFiles([url]);

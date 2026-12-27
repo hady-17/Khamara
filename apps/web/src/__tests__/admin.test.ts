@@ -17,6 +17,7 @@ beforeEach(() => {
 
 const all = { page: 1, pageSize: 100 };
 const conflict = expect.objectContaining({ status: 409 }) as Error;
+const GUARD = { pin: '1234', reason: 'Fixing a mistake' };
 
 describe('form values', () => {
   it('reads prices as cents, in either kind of digits', () => {
@@ -69,7 +70,7 @@ describe('orders', () => {
 describe('catalogue', () => {
   it('refuses a web address that is taken, and saves nothing', () => {
     const [first, second] = admin.listProducts(all).data;
-    expect(() => admin.updateProduct(first!.id, { slug: second!.slug })).toThrow(conflict);
+    expect(() => admin.updateProduct(first!.id, { slug: second!.slug }, GUARD)).toThrow(conflict);
     expect(admin.getProduct(first!.id).slug).toBe(first!.slug);
   });
 
@@ -80,9 +81,84 @@ describe('catalogue', () => {
 
   it('never lets stock drop below what is held in carts', () => {
     const held = admin.listInventory(all).data.find((i) => i.reservedQuantity > 0)!;
-    const change = (quantity: number) => admin.updateInventory(held.variantId, { quantity });
+    const change = (quantity: number) =>
+      admin.updateInventory(held.variantId, { quantity }, '1234');
     expect(() => change(0)).toThrow(conflict);
     expect(change(held.reservedQuantity).availableQuantity).toBe(0);
+  });
+});
+
+describe('changing what already exists needs a PIN and a reason', () => {
+  const product = () => admin.listProducts(all).data[0]!;
+  const detail = () => admin.getProduct(product().id);
+  const wrongPin = expect.objectContaining({ code: 'INVALID_PIN' }) as Error;
+
+  it('refuses a change without a reason, and changes nothing', () => {
+    const before = detail().nameEn;
+    expect(() =>
+      admin.updateProduct(product().id, { nameEn: 'Other' }, { pin: '1234', reason: '' }),
+    ).toThrow();
+    expect(() =>
+      admin.updateProduct(product().id, { nameEn: 'Other' }, { pin: '1234', reason: 'no' }),
+    ).toThrow();
+    expect(() =>
+      admin.updateProduct(product().id, { nameEn: 'Other' }, { reason: 'A reason' } as never),
+    ).toThrow();
+    expect(detail().nameEn).toBe(before);
+  });
+
+  it('refuses a wrong PIN, and changes nothing', () => {
+    const before = detail().nameEn;
+    expect(() =>
+      admin.updateProduct(product().id, { nameEn: 'Other' }, { ...GUARD, pin: '0000' }),
+    ).toThrow(wrongPin);
+    expect(detail().nameEn).toBe(before);
+  });
+
+  it('changes it with both', () => {
+    admin.updateProduct(product().id, { nameEn: 'Renamed' }, GUARD);
+    expect(detail().nameEn).toBe('Renamed');
+  });
+
+  it('guards variants, photos and deleting the product the same way', () => {
+    const { id, variants, images } = detail();
+    const bad = { ...GUARD, pin: '0000' };
+    expect(() => admin.updateVariant(id, variants[0]!.id, { isActive: false }, bad)).toThrow(
+      wrongPin,
+    );
+    expect(() => admin.deleteVariant(id, variants[0]!.id, bad)).toThrow(wrongPin);
+    expect(() => admin.updateImage(id, images[0]!.id, { altEn: 'x' }, bad)).toThrow(wrongPin);
+    expect(() => admin.deleteImage(id, images[0]!.id, bad)).toThrow(wrongPin);
+    expect(() => admin.deleteProduct(id, bad)).toThrow(wrongPin);
+    expect(detail()).toMatchObject({
+      variants: expect.any(Array) as unknown,
+      images: expect.any(Array) as unknown,
+    });
+    expect(detail().variants).toHaveLength(variants.length);
+    expect(detail().images).toHaveLength(images.length);
+
+    admin.updateVariant(id, variants[0]!.id, { isActive: false }, GUARD);
+    expect(detail().variants[0]!.isActive).toBe(false);
+    admin.deleteProduct(id, GUARD);
+    expect(admin.listProducts(all).data.some((p) => p.id === id)).toBe(false);
+  });
+
+  it('needs the PIN to change a stock count, and changes nothing without it', () => {
+    const { variantId, quantity } = admin.listInventory({ ...all }).data[0]!;
+    // The list is lowest stock first, so the piece may move once its count changes.
+    const count = () =>
+      admin.listInventory({ ...all }).data.find((i) => i.variantId === variantId)!;
+    expect(() => admin.updateInventory(variantId, { adjustment: 5 }, '0000')).toThrow(wrongPin);
+    expect(count().quantity).toBe(quantity);
+    admin.updateInventory(variantId, { adjustment: 5 }, '1234');
+    expect(count().quantity).toBe(quantity + 5);
+  });
+
+  it('uses the PIN that was set, not just the demo one', () => {
+    admin.setAdminPin({ pin: '5678', currentPin: '1234' });
+    expect(() => admin.updateProduct(product().id, { nameEn: 'X' }, GUARD)).toThrow(wrongPin);
+    admin.updateProduct(product().id, { nameEn: 'X' }, { ...GUARD, pin: '5678' });
+    expect(detail().nameEn).toBe('X');
   });
 });
 

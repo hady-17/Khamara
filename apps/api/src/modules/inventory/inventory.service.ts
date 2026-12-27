@@ -9,6 +9,7 @@ import {
 } from '@abaya/shared';
 import type { z } from 'zod';
 import { recordAudit, type Actor } from '../../lib/audit';
+import { verifyPin } from '../../lib/pin';
 import { HttpError } from '../../lib/http-error';
 import { availableQuantity } from '../product/product.mapper';
 import { findAllMatchingIds } from '../product/product.search';
@@ -60,14 +61,16 @@ export async function listInventory({
 }
 
 /**
- * Adds, removes or recounts stock. The row stays locked until the change is
+ * Adds, removes or recounts stock, with the admin's PIN. The row stays locked until the change is
  * saved, so cart holds and orders made at the same moment wait their turn.
  */
-export function updateStock(
+export async function updateStock(
   variantId: string,
   { adjustment, quantity, reason }: z.infer<typeof updateInventorySchema>,
+  pin: string,
   actor: Actor,
 ): Promise<InventoryItem> {
+  await verifyPin(actor.adminId, pin);
   return prisma.$transaction(async (tx) => {
     if (!(await tx.variant.count({ where: { id: variantId } }))) {
       throw HttpError.notFound('Variant not found');

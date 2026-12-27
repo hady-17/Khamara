@@ -1,5 +1,6 @@
 import type {
   AdminOrder,
+  ChangeGuard,
   CreateRoleInput,
   GrantRoleInput,
   Role,
@@ -118,14 +119,21 @@ export async function createProduct(input: CreateProductInput): Promise<ProductD
   return data(authed('/admin/products', send('POST', input)));
 }
 
-export async function updateProduct(id: string, input: UpdateProductInput): Promise<ProductDetail> {
-  if (USE_MOCK) return (await mocks()).updateProduct(id, input);
-  return data(authed(`/admin/products/${id}`, send('PATCH', input)));
+// Changing or removing what already exists takes the admin's PIN and a reason (`guard`).
+// Adding something new doesn't.
+
+export async function updateProduct(
+  id: string,
+  input: UpdateProductInput,
+  guard: ChangeGuard,
+): Promise<ProductDetail> {
+  if (USE_MOCK) return (await mocks()).updateProduct(id, input, guard);
+  return data(authed(`/admin/products/${id}`, send('PATCH', { ...input, ...guard })));
 }
 
-export async function deleteProduct(id: string): Promise<void> {
-  if (USE_MOCK) return (await mocks()).deleteProduct(id);
-  await authed(`/admin/products/${id}`, { method: 'DELETE' });
+export async function deleteProduct(id: string, guard: ChangeGuard): Promise<void> {
+  if (USE_MOCK) return (await mocks()).deleteProduct(id, guard);
+  await authed(`/admin/products/${id}`, send('DELETE', guard));
 }
 
 export async function addVariant(id: string, input: CreateVariantInput): Promise<ProductDetail> {
@@ -137,14 +145,21 @@ export async function updateVariant(
   id: string,
   variantId: string,
   input: UpdateVariantInput,
+  guard: ChangeGuard,
 ): Promise<ProductDetail> {
-  if (USE_MOCK) return (await mocks()).updateVariant(id, variantId, input);
-  return data(authed(`/admin/products/${id}/variants/${variantId}`, send('PATCH', input)));
+  if (USE_MOCK) return (await mocks()).updateVariant(id, variantId, input, guard);
+  return data(
+    authed(`/admin/products/${id}/variants/${variantId}`, send('PATCH', { ...input, ...guard })),
+  );
 }
 
-export async function deleteVariant(id: string, variantId: string): Promise<ProductDetail> {
-  if (USE_MOCK) return (await mocks()).deleteVariant(id, variantId);
-  return data(authed(`/admin/products/${id}/variants/${variantId}`, { method: 'DELETE' }));
+export async function deleteVariant(
+  id: string,
+  variantId: string,
+  guard: ChangeGuard,
+): Promise<ProductDetail> {
+  if (USE_MOCK) return (await mocks()).deleteVariant(id, variantId, guard);
+  return data(authed(`/admin/products/${id}/variants/${variantId}`, send('DELETE', guard)));
 }
 
 /** The request body is the file itself, not a form. */
@@ -160,14 +175,21 @@ export async function updateImage(
   id: string,
   imageId: string,
   input: UpdateProductImageInput,
+  guard: ChangeGuard,
 ): Promise<ProductDetail> {
-  if (USE_MOCK) return (await mocks()).updateImage(id, imageId, input);
-  return data(authed(`/admin/products/${id}/images/${imageId}`, send('PATCH', input)));
+  if (USE_MOCK) return (await mocks()).updateImage(id, imageId, input, guard);
+  return data(
+    authed(`/admin/products/${id}/images/${imageId}`, send('PATCH', { ...input, ...guard })),
+  );
 }
 
-export async function deleteImage(id: string, imageId: string): Promise<ProductDetail> {
-  if (USE_MOCK) return (await mocks()).deleteImage(id, imageId);
-  return data(authed(`/admin/products/${id}/images/${imageId}`, { method: 'DELETE' }));
+export async function deleteImage(
+  id: string,
+  imageId: string,
+  guard: ChangeGuard,
+): Promise<ProductDetail> {
+  if (USE_MOCK) return (await mocks()).deleteImage(id, imageId, guard);
+  return data(authed(`/admin/products/${id}/images/${imageId}`, send('DELETE', guard)));
 }
 
 // ---------- Categories ----------
@@ -201,9 +223,10 @@ export async function listInventory(query: InventoryListQuery): Promise<Paginate
 export async function updateInventory(
   variantId: string,
   input: UpdateInventoryInput,
+  pin: string,
 ): Promise<InventoryItem> {
-  if (USE_MOCK) return (await mocks()).updateInventory(variantId, input);
-  return data(authed(`/admin/inventory/${variantId}`, send('PATCH', input)));
+  if (USE_MOCK) return (await mocks()).updateInventory(variantId, input, pin);
+  return data(authed(`/admin/inventory/${variantId}`, send('PATCH', { ...input, pin })));
 }
 
 // ---------- Order editing (PIN-protected) ----------

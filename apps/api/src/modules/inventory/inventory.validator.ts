@@ -1,8 +1,8 @@
 import {
   inventoryListQuerySchema,
-  updateInventorySchema,
+  updateInventoryRequestSchema,
   variantIdParamsSchema,
 } from '@abaya/shared';
 
 export const listSchemas = { query: inventoryListQuerySchema };
-export const updateSchemas = { params: variantIdParamsSchema, body: updateInventorySchema };
+export const updateSchemas = { params: variantIdParamsSchema, body: updateInventoryRequestSchema };

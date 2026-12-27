@@ -805,7 +805,7 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 | `PATCH` | `/api/admin/shipping-zones/:id` | Change fee, regions, name, days, `isActive`, `sortOrder`. The last active zone can't be switched off (`LAST_ZONE`) |
 | `DELETE` | `/api/admin/shipping-zones/:id` | 204. Refused if orders used the zone (`ZONE_IN_USE`: switch it off instead) or it is the last active one |
 | `GET` | `/api/admin/inventory` | Inventory overview |
-| `PATCH` | `/api/admin/inventory/:variantId` | Update stock |
+| `PATCH` | `/api/admin/inventory/:variantId` | Update stock (needs the admin's `pin` in the body) |
 | `GET` | `/api/admin/customers` | Customer list (`?q=` matches name, email, phone; up to 200). Customers are accounts without a role |
 | `GET` | `/api/admin/customers/:id` | Customer detail |
 | `POST` | `/api/admin/loyalty/:userId/adjust` | Add or remove points by hand. Needs `loyalty:write` and the admin's PIN. The balance can't go below zero (`NOT_ENOUGH_POINTS`); a wrong PIN is `INVALID_PIN` (403) |
@@ -831,14 +831,16 @@ If 0 rows returned → insufficient stock → reject the add-to-cart.
 |--------|------|-------|
 | `GET` | `/api/admin/products` | `q`, `category`, `isActive`, `page`, `pageSize`. Includes inactive products |
 | `POST` | `/api/admin/products` | Product with its variants (at least one, each with `initialStock`) and images |
-| `GET` `PATCH` `DELETE` | `/api/admin/products/:id` | Delete is refused while the product is in a bundle |
+| `GET` `PATCH` `DELETE` | `/api/admin/products/:id` | `PATCH` and `DELETE` need `pin` and `reason` in the body (see below). Delete is refused while the product is in a bundle |
 | `POST` | `/api/admin/products/:id/variants` | |
-| `PATCH` `DELETE` | `/api/admin/products/:id/variants/:variantId` | The last variant can't be deleted |
+| `PATCH` `DELETE` | `/api/admin/products/:id/variants/:variantId` | Both need `pin` and `reason`, also for removing one size or colour. The last variant can't be deleted |
 | `POST` | `/api/admin/products/:id/images/upload` | The request body is the file itself (JPEG, PNG or WebP, up to 10 MB), not a form. Optional `?variantId=`. Added after the existing images |
 | `POST` | `/api/admin/products/:id/images` | Adds an image hosted elsewhere, by `url` |
-| `PATCH` `DELETE` | `/api/admin/products/:id/images/:imageId` | Deleting also removes an uploaded file, unless another image uses it |
+| `PATCH` `DELETE` | `/api/admin/products/:id/images/:imageId` | Both need `pin` and `reason`. Deleting also removes an uploaded file, unless another image uses it |
 | `GET` `POST` | `/api/admin/categories` | |
 | `PATCH` `DELETE` | `/api/admin/categories/:id` | Can't be moved inside itself; only empty categories can be deleted |
+
+**PIN and reason:** changing or removing something that already exists (editing or deleting a product, a variant, which is one size and colour, or a photo) needs the admin's `pin` and a `reason` of 3-500 characters in the request body; `DELETE` carries them in a JSON body. A wrong PIN is `403 INVALID_PIN` and changes nothing. The reason is kept in the audit log, in the entry's `after.reason`. Adding things (a new product, a variant, a photo) needs neither. Stock changes (Inventory, below) need the PIN, with an optional `reason`.
 
 Changes to a product, variant or image return the whole updated product. A product can have up to 20 images.
 
@@ -849,7 +851,7 @@ Changes to a product, variant or image return the whole updated product. A produ
 | Method | Path | Notes |
 |--------|------|-------|
 | `GET` | `/api/admin/inventory` | One row per variant, lowest stock first. `q`, `maxAvailable` (0 = sold out), `page`, `pageSize` |
-| `PATCH` | `/api/admin/inventory/:variantId` | Either `{ adjustment: -3 }` (add or remove) or `{ quantity: 12 }` (recount), with an optional `reason` for the audit log. Refused if it would go below zero or below what's held in carts |
+| `PATCH` | `/api/admin/inventory/:variantId` | Either `{ adjustment: -3 }` (add or remove) or `{ quantity: 12 }` (recount), and the admin's `pin` (a wrong one is `403 INVALID_PIN` and changes nothing), with an optional `reason` for the audit log. Refused if it would go below zero or below what's held in carts |
 
 ---
 
@@ -904,6 +906,8 @@ Sensitive operations require a 4-6 digit admin PIN:
 - **Loyalty point manual adjustments** — prevents unauthorized point grants
 - **Return approvals / refunds** — approving or refunding a return (rejecting doesn't need the PIN)
 - **Order edits** — changing or removing an item on an order
+- **Changing a stock count** — adding, removing or recounting the pieces of a size and colour
+- **Changing or removing a product, a variant (one size and colour) or a photo that exists** — together with a written reason, which goes in the audit log
 - **Roles and admin accounts** — every change: creating, changing or deleting a role, and giving, changing or taking away an account's role
 - **What an admin can hand out:** only permissions they hold themselves (`CANNOT_GRANT`), and they can only manage accounts and roles whose permissions they hold. You can't change your own account (`SELF_CHANGE`), and the store always keeps one active Owner (`LAST_OWNER`)
 - PIN is hashed with **scrypt** (`salt:hash`, Node's built-in `crypto`, no extra package) in the `User.pin_hash` column. Set it with `npm run pin:set -w apps/api -- admin@example.com 1234`
@@ -1534,6 +1538,15 @@ router → controller → service → validator
 ---
 
 ## Changelog
+
+### PIN and reason for changing products — December 28, 2026
+
+| Change | Reason |
+|--------|--------|
+| `PATCH`/`DELETE` on a product, a variant or a photo need `pin` and `reason` (`changeGuardSchema`); the reason is written to the audit entry's `after.reason` | Changes to what is already for sale should be traceable to a person and a reason, and not be made from a left-open session |
+| Adding (a new product, a variant, a photo) is unchanged | Only changes and removals can damage what exists |
+| `PATCH /api/admin/inventory/:variantId` needs `pin` (the existing optional `reason` stays optional) | Stock counts decide what can be sold, so changing one is as sensitive as changing the product |
+| The admin screens ask in one dialog (`useGuardedChange`): PIN and reason together; a wrong PIN stays in the dialog | |
 
 ### New product: stock per colour and size — December 27, 2026
 

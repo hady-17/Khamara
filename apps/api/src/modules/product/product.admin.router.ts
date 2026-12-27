@@ -15,7 +15,7 @@ adminProductRouter.get('/', read, validate(schemas.listSchemas), controller.list
 adminProductRouter.post('/', write, validate(schemas.createSchemas), controller.create);
 adminProductRouter.get('/:id', read, validate(schemas.byIdSchemas), controller.get);
 adminProductRouter.patch('/:id', write, validate(schemas.updateSchemas), controller.update);
-adminProductRouter.delete('/:id', write, validate(schemas.byIdSchemas), controller.remove);
+adminProductRouter.delete('/:id', write, validate(schemas.deleteSchemas), controller.remove);
 
 adminProductRouter.post(
   '/:id/variants',

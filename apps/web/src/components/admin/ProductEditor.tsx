@@ -17,6 +17,7 @@ import { AdminPage, Sheet } from './AdminPage';
 import { ConfirmDelete } from './ConfirmDelete';
 import { PhotoManager } from './PhotoManager';
 import { ProductFields, readProductFields } from './ProductFields';
+import { useGuardedChange } from './useGuardedChange';
 import { VariantTable } from './VariantTable';
 
 export function ProductEditor({ id }: { id: string }) {
@@ -68,30 +69,33 @@ type DetailsProps = {
 function Details({ product, categories, onChange }: DetailsProps) {
   const t = useTranslations('Admin');
   const tForms = useTranslations('Forms');
+  const tGuard = useTranslations('Admin.products.guard');
   const { check, clearOnInput, field } = useFormErrors();
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed' | 'duplicate'>(
-    'idle',
+  const [status, setStatus] = useState<'idle' | 'saved' | 'failed' | 'duplicate'>('idle');
+  const { ask, dialog } = useGuardedChange((error) =>
+    setStatus(error instanceof ApiRequestError && error.status === 409 ? 'duplicate' : 'failed'),
   );
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const isActive = fieldText(form, 'isActive') === 'on';
     const input = check(updateProductSchema, { ...readProductFields(form), isActive }, form);
-    if (!input) return setStatus('idle');
-    setStatus('saving');
-    try {
-      onChange(await updateProduct(product.id, input));
-      setStatus('saved');
-    } catch (error) {
-      const isTaken = error instanceof ApiRequestError && error.status === 409;
-      setStatus(isTaken ? 'duplicate' : 'failed');
-    }
+    setStatus('idle');
+    if (!input) return;
+    ask({
+      title: tGuard('saveTitle'),
+      description: tGuard('text'),
+      run: async (guard) => {
+        onChange(await updateProduct(product.id, input, guard));
+        setStatus('saved');
+      },
+    });
   }
 
   return (
     <form
-      onSubmit={(event) => void submit(event)}
+      onSubmit={submit}
       onChange={() => status === 'saved' && setStatus('idle')}
       noValidate
       onInput={clearOnInput}
@@ -108,9 +112,7 @@ function Details({ product, categories, onChange }: DetailsProps) {
         {t('products.show')}
       </label>
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={status === 'saving'}>
-          {status === 'saving' ? tForms('saving') : tForms('save')}
-        </Button>
+        <Button type="submit">{tForms('save')}</Button>
         <p role="status" className="font-medium">
           {status === 'saved' && tForms('saved')}
           {status === 'failed' && <span className="text-burgundy">{t('failed')}</span>}
@@ -119,6 +121,7 @@ function Details({ product, categories, onChange }: DetailsProps) {
           )}
         </p>
       </div>
+      {dialog}
     </form>
   );
 }
@@ -127,6 +130,7 @@ function DeleteProduct({ id }: { id: string }) {
   const t = useTranslations('Admin.products');
   const router = useRouter();
   const [failed, setFailed] = useState(false);
+  const { ask, dialog } = useGuardedChange(() => setFailed(true));
   return (
     <section className="px-5 sm:px-7">
       <h2 className="text-xl">{t('delete')}</h2>
@@ -136,16 +140,19 @@ function DeleteProduct({ id }: { id: string }) {
       </p>
       <ConfirmDelete
         label={t('delete')}
-        onConfirm={async () => {
+        onConfirm={() => {
           setFailed(false);
-          try {
-            await deleteProduct(id);
-            router.replace('/admin/products');
-          } catch {
-            setFailed(true);
-          }
+          ask({
+            title: t('guard.deleteTitle'),
+            description: t('guard.text'),
+            run: async (guard) => {
+              await deleteProduct(id, guard);
+              router.replace('/admin/products');
+            },
+          });
         }}
       />
+      {dialog}
     </section>
   );
 }

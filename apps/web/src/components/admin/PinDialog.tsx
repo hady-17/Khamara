@@ -4,21 +4,28 @@ import { useState } from 'react';
 import { pinSchema } from '@abaya/shared';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Field';
+import { Input, Textarea } from '@/components/ui/Field';
 import { isPinError, USE_MOCK } from '@/lib/api';
+
+/** The same limits the API checks. */
+const MIN_REASON = 3;
+const MAX_REASON = 500;
 
 type Props = {
   title: string;
   description?: string;
-  /** Called with the entered PIN. Throw to show "wrong PIN" error. */
-  onConfirm: (pin: string) => Promise<void>;
+  /** Also asks why, and passes it on. For changes that go in the audit log with a reason. */
+  askReason?: boolean;
+  /** Called with the entered PIN (and the reason). Throw to show "wrong PIN" error. */
+  onConfirm: (pin: string, reason: string) => Promise<void>;
   onClose: () => void;
 };
 
 /** Modal overlay that prompts for the admin PIN before a sensitive action. */
-export function PinDialog({ title, description, onConfirm, onClose }: Props) {
+export function PinDialog({ title, description, askReason, onConfirm, onClose }: Props) {
   const t = useTranslations('Admin.pin');
   const [pin, setPin] = useState('');
+  const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [working, setWorking] = useState(false);
 
@@ -29,9 +36,14 @@ export function PinDialog({ title, description, onConfirm, onClose }: Props) {
       setError(t('invalid'));
       return;
     }
+    const why = reason.trim();
+    if (askReason && (why.length < MIN_REASON || why.length > MAX_REASON)) {
+      setError(t('reasonInvalid'));
+      return;
+    }
     setWorking(true);
     try {
-      await onConfirm(result.data);
+      await onConfirm(result.data, why);
     } catch (err) {
       setError(isPinError(err) && err.code !== 'INVALID_PIN' ? err.message : t('wrong'));
       setWorking(false);
@@ -59,6 +71,22 @@ export function PinDialog({ title, description, onConfirm, onClose }: Props) {
           </p>
         )}
         <form onSubmit={(e) => void submit(e)} className="space-y-4">
+          {askReason && (
+            <Textarea
+              name="reason"
+              label={t('reasonLabel')}
+              hint={t('reasonHint')}
+              rows={3}
+              maxLength={MAX_REASON}
+              autoFocus
+              required
+              value={reason}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setError('');
+              }}
+            />
+          )}
           <Input
             name="pin"
             label={t('label')}
@@ -66,7 +94,7 @@ export function PinDialog({ title, description, onConfirm, onClose }: Props) {
             inputMode="numeric"
             autoComplete="off"
             maxLength={6}
-            autoFocus
+            autoFocus={!askReason}
             required
             value={pin}
             onChange={(e) => {

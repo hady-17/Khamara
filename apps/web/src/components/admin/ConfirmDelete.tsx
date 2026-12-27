@@ -6,8 +6,8 @@ import { useTranslations } from 'next-intl';
 type Props = {
   /** Says what it deletes, when the visible word alone doesn't. */
   label?: string;
-  /** Reports its own failures. */
-  onConfirm: () => Promise<void>;
+  /** Reports its own failures. May just open another dialog, so it needn't be async. */
+  onConfirm: () => Promise<void> | void;
 };
 
 /** A delete button that asks once more before doing it. */
@@ -48,7 +48,7 @@ export function ConfirmDelete({ label, onConfirm }: Props) {
         disabled={step === 'deleting'}
         onClick={() => {
           setStep('deleting');
-          void onConfirm().finally(() => setStep('idle'));
+          void Promise.resolve(onConfirm()).finally(() => setStep('idle'));
         }}
         className={`${link} text-burgundy`}
       >

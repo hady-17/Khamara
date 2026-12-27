@@ -4,13 +4,14 @@ import type {
   Paginated,
   ProductDetail,
   adminProductListQuerySchema,
+  changeGuardSchema,
   createProductSchema,
   createVariantSchema,
   idParamsSchema,
   productImageInputSchema,
-  updateProductImageSchema,
-  updateProductSchema,
-  updateVariantSchema,
+  updateProductImageRequestSchema,
+  updateProductRequestSchema,
+  updateVariantRequestSchema,
   uploadProductImageQuerySchema,
 } from '@abaya/shared';
 import type { RequestHandler, Response } from 'express';
@@ -42,13 +43,14 @@ export const create: RequestHandler = async (req, res) => {
 
 export const update: RequestHandler = async (req, res) => {
   const { id } = validated<typeof idParamsSchema>(req, 'params');
-  const body = validated<typeof updateProductSchema>(req, 'body');
-  send(res, await service.updateProduct(id, body, actorFrom(req)));
+  const { pin, reason, ...changes } = validated<typeof updateProductRequestSchema>(req, 'body');
+  send(res, await service.updateProduct(id, changes, { pin, reason }, actorFrom(req)));
 };
 
 export const remove: RequestHandler = async (req, res) => {
   const { id } = validated<typeof idParamsSchema>(req, 'params');
-  await service.deleteProduct(id, actorFrom(req));
+  const guard = validated<typeof changeGuardSchema>(req, 'body');
+  await service.deleteProduct(id, guard, actorFrom(req));
   res.status(204).end();
 };
 
@@ -60,13 +62,14 @@ export const addVariant: RequestHandler = async (req, res) => {
 
 export const updateVariant: RequestHandler = async (req, res) => {
   const { id, variantId } = validated<typeof variantParamsSchema>(req, 'params');
-  const body = validated<typeof updateVariantSchema>(req, 'body');
-  send(res, await service.updateVariant(id, variantId, body, actorFrom(req)));
+  const { pin, reason, ...changes } = validated<typeof updateVariantRequestSchema>(req, 'body');
+  send(res, await service.updateVariant(id, variantId, changes, { pin, reason }, actorFrom(req)));
 };
 
 export const removeVariant: RequestHandler = async (req, res) => {
   const { id, variantId } = validated<typeof variantParamsSchema>(req, 'params');
-  send(res, await service.deleteVariant(id, variantId, actorFrom(req)));
+  const guard = validated<typeof changeGuardSchema>(req, 'body');
+  send(res, await service.deleteVariant(id, variantId, guard, actorFrom(req)));
 };
 
 export const addImage: RequestHandler = async (req, res) => {
@@ -92,11 +95,15 @@ export const uploadImage: RequestHandler = async (req, res) => {
 
 export const updateImage: RequestHandler = async (req, res) => {
   const { id, imageId } = validated<typeof imageParamsSchema>(req, 'params');
-  const body = validated<typeof updateProductImageSchema>(req, 'body');
-  send(res, await service.updateImage(id, imageId, body, actorFrom(req)));
+  const { pin, reason, ...changes } = validated<typeof updateProductImageRequestSchema>(
+    req,
+    'body',
+  );
+  send(res, await service.updateImage(id, imageId, changes, { pin, reason }, actorFrom(req)));
 };
 
 export const removeImage: RequestHandler = async (req, res) => {
   const { id, imageId } = validated<typeof imageParamsSchema>(req, 'params');
-  send(res, await service.deleteImage(id, imageId, actorFrom(req)));
+  const guard = validated<typeof changeGuardSchema>(req, 'body');
+  send(res, await service.deleteImage(id, imageId, guard, actorFrom(req)));
 };

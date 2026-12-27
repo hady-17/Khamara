@@ -3,7 +3,7 @@ import type {
   InventoryItem,
   Paginated,
   inventoryListQuerySchema,
-  updateInventorySchema,
+  updateInventoryRequestSchema,
   variantIdParamsSchema,
 } from '@abaya/shared';
 import type { RequestHandler } from 'express';
@@ -18,7 +18,7 @@ export const list: RequestHandler = async (req, res) => {
 
 export const update: RequestHandler = async (req, res) => {
   const { variantId } = validated<typeof variantIdParamsSchema>(req, 'params');
-  const body = validated<typeof updateInventorySchema>(req, 'body');
-  const data = await service.updateStock(variantId, body, actorFrom(req));
+  const { pin, ...changes } = validated<typeof updateInventoryRequestSchema>(req, 'body');
+  const data = await service.updateStock(variantId, changes, pin, actorFrom(req));
   res.json({ data } satisfies ApiSuccess<InventoryItem>);
 };

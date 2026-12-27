@@ -7,6 +7,7 @@ import {
   moneySchema,
   paginationQuerySchema,
   patchOf,
+  pinSchema,
   queryTextSchema,
   slugSchema,
   sortOrderSchema,
@@ -184,6 +185,24 @@ export const updateProductSchema = patchOf(
 );
 
 export const updateVariantSchema = patchOf(createVariantSchema.omit({ initialStock: true }));
+
+// ---------- Changing what already exists ----------
+
+/**
+ * Editing or removing a product, a variant or a photo that exists needs the admin's PIN,
+ * and a reason, which is kept in the audit log. Adding new things doesn't.
+ */
+export const changeGuardSchema = z.object({
+  pin: pinSchema,
+  reason: z.string().trim().min(3).max(500),
+});
+
+/** PATCH /api/admin/products/:id: the changes, with the guard beside them. */
+export const updateProductRequestSchema = updateProductSchema.and(changeGuardSchema);
+/** PATCH /api/admin/products/:id/variants/:variantId */
+export const updateVariantRequestSchema = updateVariantSchema.and(changeGuardSchema);
+/** PATCH /api/admin/products/:id/images/:imageId */
+export const updateProductImageRequestSchema = updateProductImageSchema.and(changeGuardSchema);
 
 // ---------- Bundle ----------
 

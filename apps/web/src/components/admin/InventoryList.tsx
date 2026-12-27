@@ -21,6 +21,7 @@ import { colorLabel, sizeLabel } from '@/lib/variants';
 import { AdminPage } from './AdminPage';
 import { AdminTable, cellClass } from './AdminTable';
 import { listHref, ListSearch, ListTabs, type ListParams } from './ListTools';
+import { usePinGate } from './usePinGate';
 
 export function InventoryList({ params }: { params: ListParams }) {
   const t = useTranslations('Admin');
@@ -147,11 +148,17 @@ function StockForm({ item, onSaved, onCancel }: StockFormProps) {
   const tForms = useTranslations('Forms');
   const { check, clearOnInput, field } = useFormErrors();
   const [mode, setMode] = useState<'add' | 'take' | 'count'>('add');
-  const [status, setStatus] = useState<'idle' | 'saving' | 'failed' | 'held'>('idle');
+  const [status, setStatus] = useState<'idle' | 'failed' | 'held'>('idle');
+  // Changing a stock count needs the admin's PIN. Anything but a wrong PIN closes the dialog.
+  const { ask, dialog } = usePinGate(
+    (error) =>
+      setStatus(error instanceof ApiRequestError && error.status === 409 ? 'held' : 'failed'),
+    onSaved,
+  );
   // The API takes a change or a new total. The field is named after the one it sends.
   const name = mode === 'count' ? 'quantity' : 'adjustment';
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const amount = parseCount(fieldText(form, name));
@@ -163,19 +170,19 @@ function StockForm({ item, onSaved, onCancel }: StockFormProps) {
       },
       form,
     );
-    if (!input) return setStatus('idle');
-    setStatus('saving');
-    try {
-      await updateInventory(item.variantId, input);
-      onSaved();
-    } catch (error) {
-      const isHeld = error instanceof ApiRequestError && error.status === 409;
-      setStatus(isHeld ? 'held' : 'failed');
-    }
+    setStatus('idle');
+    if (!input) return;
+    ask({
+      title: t('pinTitle'),
+      description: t('pinText'),
+      run: async (pin) => {
+        await updateInventory(item.variantId, input, pin);
+      },
+    });
   }
 
   return (
-    <form onSubmit={(event) => void submit(event)} noValidate onInput={clearOnInput}>
+    <form onSubmit={submit} noValidate onInput={clearOnInput}>
       <div className="grid items-start gap-5 sm:grid-cols-[12rem_8rem_1fr]">
         <Select
           name="mode"
@@ -204,13 +211,12 @@ function StockForm({ item, onSaved, onCancel }: StockFormProps) {
         {status === 'failed' && tAdmin('failed')}
       </p>
       <div className="mt-5 flex flex-wrap gap-3">
-        <Button type="submit" disabled={status === 'saving'}>
-          {status === 'saving' ? tForms('saving') : tForms('save')}
-        </Button>
+        <Button type="submit">{tForms('save')}</Button>
         <Button variant="outline" onClick={onCancel}>
           {tForms('cancel')}
         </Button>
       </div>
+      {dialog}
     </form>
   );
 }

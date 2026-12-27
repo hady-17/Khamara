@@ -1,7 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { PRODUCT_IMAGES, type ProductDetail, type ProductImage } from '@abaya/shared';
+import {
+  PRODUCT_IMAGES,
+  type ChangeGuard,
+  type ProductDetail,
+  type ProductImage,
+} from '@abaya/shared';
 import Image from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
 import { buttonClass } from '@/components/ui/Button';
@@ -9,6 +14,7 @@ import { deleteImage, updateImage, uploadImage } from '@/lib/admin';
 import { cx } from '@/lib/utils';
 import { colorLabel } from '@/lib/variants';
 import { ConfirmDelete } from './ConfirmDelete';
+import { useGuardedChange } from './useGuardedChange';
 
 type Props = { product: ProductDetail; onChange: (product: ProductDetail) => void };
 
@@ -28,15 +34,23 @@ export function PhotoManager({ product, onChange }: Props) {
   const colorOf = (image: ProductImage) =>
     variants.find((v) => v.id === image.variantId)?.color ?? '';
 
-  async function run(change: () => Promise<ProductDetail>) {
-    setBusy(true);
+  const { ask, dialog } = useGuardedChange(() => setProblems([tAdmin('failed')]));
+
+  /** Changing or removing a photo that exists needs the PIN and a reason. */
+  function guarded(title: string, change: (guard: ChangeGuard) => Promise<ProductDetail>) {
     setProblems([]);
-    try {
-      onChange(await change());
-    } catch {
-      setProblems([tAdmin('failed')]);
-    }
-    setBusy(false);
+    ask({
+      title,
+      description: t('guard.text'),
+      run: async (guard) => {
+        setBusy(true);
+        try {
+          onChange(await change(guard));
+        } finally {
+          setBusy(false);
+        }
+      },
+    });
   }
 
   /** One at a time, so they keep their order and one bad file doesn't stop the rest. */
@@ -59,11 +73,11 @@ export function PhotoManager({ product, onChange }: Props) {
   }
 
   /** The main photo is the first one, so the others move down a place. */
-  async function makeMain(image: ProductImage) {
+  async function makeMain(image: ProductImage, guard: ChangeGuard) {
     let result = product;
     const order = [image, ...images.filter((i) => i !== image)];
     for (const [sortOrder, { id: imageId, sortOrder: current }] of order.entries()) {
-      if (current !== sortOrder) result = await updateImage(id, imageId, { sortOrder });
+      if (current !== sortOrder) result = await updateImage(id, imageId, { sortOrder }, guard);
     }
     return result;
   }
@@ -88,7 +102,7 @@ export function PhotoManager({ product, onChange }: Props) {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void run(() => makeMain(image))}
+                onClick={() => guarded(t('guard.photoTitle'), (guard) => makeMain(image, guard))}
                 className="self-start pt-3 pb-1 underline underline-offset-4 disabled:opacity-50"
               >
                 {t('makeMain')}
@@ -102,7 +116,9 @@ export function PhotoManager({ product, onChange }: Props) {
                 onChange={(event) => {
                   // A photo is tied to a colour through one variant in that colour.
                   const variant = variants.find((v) => v.color === event.target.value);
-                  void run(() => updateImage(id, image.id, { variantId: variant?.id ?? null }));
+                  guarded(t('guard.photoTitle'), (guard) =>
+                    updateImage(id, image.id, { variantId: variant?.id ?? null }, guard),
+                  );
                 }}
                 className="mt-1 min-h-11 w-full rounded-lg border border-espresso/35 bg-white/60 px-2"
               >
@@ -117,13 +133,16 @@ export function PhotoManager({ product, onChange }: Props) {
             <div>
               <ConfirmDelete
                 label={t('removePhoto', { n: String(index + 1) })}
-                onConfirm={() => run(() => deleteImage(id, image.id))}
+                onConfirm={() =>
+                  guarded(t('guard.photoRemoveTitle'), (guard) => deleteImage(id, image.id, guard))
+                }
               />
             </div>
           </li>
         ))}
       </ul>
 
+      {dialog}
       <div role="alert" className="mt-4 font-medium text-burgundy empty:hidden">
         {problems.map((problem) => (
           <p key={problem}>{problem}</p>
